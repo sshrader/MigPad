@@ -374,8 +374,11 @@ export async function migrateCoin({ cluster, wallet, user, pool }, step) {
     const f = fieldsOf((raw && raw.account) || raw);
     if (!f) throw new Error('That pool could not be read.');
     if (f.isMigrated !== 0) throw new Error('This coin has already migrated.');
+    // Full means the quote reserve has reached the migration threshold. The percentage can round to 100 while still a hair under.
     const progress = await client.state.getPoolQuoteTokenCurveProgress(poolKey).catch(() => 0);
-    if (progress < 1) throw new Error('The curve is not full yet (' + (Math.round(progress * 1000) / 10) + '%).');
+    let full = progress >= 1;
+    try { const th = await client.state.getPoolMigrationQuoteThreshold(poolKey); if (f.quoteReserve) full = new BN(f.quoteReserve.toString()).gte(new BN(th.toString())); } catch (e) { /* fall back to the percentage */ }
+    if (!full) throw new Error('The curve is not full yet (' + (Math.round(progress * 10000) / 100) + '%). Buy a little more, then try again.');
     const pc = await client.state.getPoolConfig(f.config);
     const c = (pc && pc.account) || pc;
     const opt = c ? Number(c.migrationFeeOption) : NaN;
