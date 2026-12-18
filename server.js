@@ -2,6 +2,8 @@
 // MigPad: a Meteora Dynamic Bonding Curve launchpad for testing coin migrations. The server only hosts metadata, relays RPC,
 // verifies launches on-chain and lists them. It never sees a private key and never holds funds.
 // Adapted from the Meteora venue of sshrader/AnonP (server.js).
+// Load .env for local runs (Node 20.12+). On a host such as Railway there is no .env file and the real environment is used.
+try { process.loadEnvFile(); } catch (e) { /* no .env file, or an older Node */ }
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
