@@ -59,7 +59,6 @@ console.log(`  trading fee    ${(feeBps / 100).toFixed(2)}% per trade. Meteora k
 console.log(`  a creator earns about ${((feeBps / 100) * 0.8 * (creatorFeePct / 100)).toFixed(3)}% of every trade; you earn about ${((feeBps / 100) * 0.8 * (1 - creatorFeePct / 100)).toFixed(3)}%`);
 console.log('  supply         1,000,000,000 (6 decimals), plain SPL token');
 console.log('  after graduating: liquidity moves to a DAMM v2 pool and is locked permanently');
-if (checkOnly) { console.log('\n--check: nothing was sent.'); process.exit(0); }
 
 const keyFile = path.resolve(process.env.PARTNER_KEYPAIR || '.devnet-keypair.json');
 if (!fs.existsSync(keyFile)) throw new Error(`No wallet file at ${keyFile}. Set PARTNER_KEYPAIR to a JSON key file of the wallet that pays for this.`);
@@ -69,10 +68,11 @@ const mainnet = (await connection.getGenesisHash()) === MAINNET_GENESIS;
 console.log(`\nNetwork: ${mainnet ? 'MAINNET (real money, permanent)' : 'devnet or testnet'}`);
 const balance = await connection.getBalance(payer.publicKey);
 console.log(`Deployer ${payer.publicKey.toBase58()} (${(balance / LAMPORTS_PER_SOL).toFixed(3)} SOL)`);
-if (balance < 0.05 * LAMPORTS_PER_SOL) throw new Error('Fund the deployer with at least 0.05 SOL first.');
+if (balance < 0.05 * LAMPORTS_PER_SOL && !checkOnly) throw new Error('Fund the deployer with at least 0.05 SOL first.');
 const claimer = process.env.DBC_FEE_CLAIMER ? new PublicKey(process.env.DBC_FEE_CLAIMER.trim()) : payer.publicKey;
 console.log(`Fee claimer (the only wallet that can ever claim your share, set forever): ${claimer.toBase58()}`);
 if (mainnet && claimer.equals(payer.publicKey)) console.log('WARNING: the claimer is the key file on this machine. Set DBC_FEE_CLAIMER to a hardware wallet or multisig address.');
+if (checkOnly) { console.log(balance < 0.05 * LAMPORTS_PER_SOL ? '\nNote: the deployer needs at least 0.05 SOL before you can create the config.' : ''); console.log('--check: nothing was sent.'); process.exit(0); }
 if (mainnet && !process.argv.includes('--confirm-mainnet')) throw new Error('Creating the config on MAINNET is permanent. Re-run with --confirm-mainnet once you have checked the settings above.');
 
 const config = Keypair.generate();
