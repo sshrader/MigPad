@@ -267,7 +267,8 @@ function stateApi(res) {
   const feeBps = Number(process.env.DBC_FEE_BPS) || 100, creatorPct = process.env.DBC_CREATOR_FEE_PCT === undefined || process.env.DBC_CREATOR_FEE_PCT === '' ? 90 : Math.max(0, Math.min(100, Number(process.env.DBC_CREATOR_FEE_PCT)));
   const num = (name) => (process.env[name] && Number.isFinite(Number(process.env[name])) ? Number(process.env[name]) : null);
   // The numbers below are shown on the site only. The real values live in the on-chain config.
-  send(res, 200, { cluster: c.cluster, maxBuy: c.maxBuy, live: !!dbcConfig(), meteora: dbcConfig() ? { config: dbcConfig(), feeBps, creatorPct, initialMc: num('DBC_INITIAL_MC'), migrationMc: num('DBC_MIGRATION_MC') } : null });
+  const prio = Number(process.env.PRIORITY_MICROLAMPORTS);
+  send(res, 200, { cluster: c.cluster, maxBuy: c.maxBuy, priority: c.cluster === 'mainnet' && Number.isFinite(prio) && prio >= 0 && process.env.PRIORITY_MICROLAMPORTS !== '' ? prio : null, live: !!dbcConfig(), meteora: dbcConfig() ? { config: dbcConfig(), feeBps, creatorPct, initialMc: num('DBC_INITIAL_MC'), migrationMc: num('DBC_MIGRATION_MC') } : null });
 }
 
 // Meteora's SDK finds pools and fee balances by searching its program's accounts. That is the one search allowed through the

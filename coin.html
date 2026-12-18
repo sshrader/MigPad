@@ -77,7 +77,7 @@ function marketCard(j){
 // ---------- test trading ----------
 function tradeCard(j,onTrade){
   var c=h('div',{class:'card'},[h('h2',{text:'Test trading'})]);
-  c.appendChild(h('p',{class:'muted small',style:'margin:0 0 12px',text:'Devnet only. Buy to fill the curve and trigger migration, sell to bring it back down. No slippage limit.'}));
+  c.appendChild(h('p',{class:'muted small',style:'margin:0 0 12px',text:j.cluster==='mainnet'?'MAINNET: real SOL. Buy to fill the curve and trigger migration, sell to bring it back down. There is no slippage limit, and each action asks you to confirm.':'Devnet. Buy to fill the curve and trigger migration, sell to bring it back down. No slippage limit.'}));
   var busy=false;
   var wsel=h('select',{style:'margin-bottom:10px'});
   if(MP.ls('migpad.burner'))wsel.appendChild(h('option',{value:'burner',text:'Burner in this browser'}));
@@ -102,12 +102,14 @@ function tradeCard(j,onTrade){
     if(!MP.lib())return;info.textContent='Reading…';
     signer().then(function(sg){return Promise.all([MP.lib().balanceOf(j.cluster,sg.address),MP.lib().tokenBalance(j.cluster,sg.address,j.mint)]).then(function(r){info.textContent=short(sg.address)+' holds '+(+r[0]).toFixed(4)+' SOL and '+fx(r[1].ui,0)+' $'+j.symbol})}).then(null,function(e){info.textContent=e.message})}
   wsel.onchange=refresh;
+  function ok(msg){return j.cluster!=='mainnet'||window.confirm('MAINNET, real SOL.\n\n'+msg+'\n\nContinue?')}
   function go(side,pc){
-    if(busy||!MP.lib())return;busy=true;err.textContent='';log.textContent='';
+    if(busy||!MP.lib())return;
+    if(!ok(side==='buy'?'Buy with '+amt.value+' SOL on $'+j.symbol+'.':'Sell '+pc+'% of your $'+j.symbol+'.'))return;busy=true;err.textContent='';log.textContent='';
     signer().then(function(sg){return MP.lib().tradeCoin({cluster:j.cluster,wallet:sg.wallet,user:sg.address,mint:j.mint,pool:j.pool,side:side,amountSol:+amt.value,sellPct:pc},step)})
       .then(function(){setTimeout(refresh,2000);setTimeout(onTrade,2500)},function(e){err.textContent=e&&e.message||'That did not go through.'}).then(function(){busy=false})}
   buy.onclick=function(){go('buy')};
-  mig.onclick=function(){if(busy||!MP.lib())return;busy=true;err.textContent='';log.textContent='';
+  mig.onclick=function(){if(busy||!MP.lib())return;if(!ok('Send the migration for $'+j.symbol+'. It pays network fees and rent from the selected wallet.'))return;busy=true;err.textContent='';log.textContent='';
     signer().then(function(sg){return MP.lib().migrateCoin({cluster:j.cluster,wallet:sg.wallet,user:sg.address,pool:j.pool},step)})
       .then(function(){setTimeout(refresh,2000);setTimeout(onTrade,2500)},function(e){err.textContent=e&&e.message||'That did not go through.'}).then(function(){busy=false})};
   whenLib(refresh,function(){});
@@ -139,7 +141,7 @@ function render(j){
   // market and trading
   var mk=j.pool?marketCard(j):null;
   if(mk)right.appendChild(mk.card);else right.appendChild(h('div',{class:'card'},[h('h2',{text:'Market'}),h('p',{class:'muted small',style:'margin:0',text:'Curve data is not available right now.'})]));
-  if(j.cluster==='devnet'&&j.pool)right.appendChild(tradeCard(j,function(){if(mk)mk.refresh()}));
+  if(j.pool)right.appendChild(tradeCard(j,function(){if(mk)mk.refresh()}));
   // links
   var lc=h('div',{class:'card'},[h('h2',{text:'Links'})]);var lk=h('div',{class:'links'});
   lk.appendChild(h('a',{class:'btn sm',href:explorer(j.cluster,'address/'+j.mint),target:'_blank',rel:'noopener',text:'Mint'}));

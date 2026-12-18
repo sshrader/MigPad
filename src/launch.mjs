@@ -2,7 +2,7 @@
 // claim fees. Bundled to dist/launch.js by build.mjs and exposed as window.MigLaunch.
 // Adapted from the Meteora venue of sshrader/AnonP (src/launch.mjs).
 import {
-  Connection, Keypair, PublicKey, Transaction, LAMPORTS_PER_SOL, SystemProgram
+  ComputeBudgetProgram, Connection, Keypair, PublicKey, Transaction, LAMPORTS_PER_SOL, SystemProgram
 } from '@solana/web3.js';
 import BN from 'bn.js';
 import { DAMM_V2_MIGRATION_FEE_ADDRESS, DynamicBondingCurveClient, SwapMode, getPriceFromSqrtPrice } from '@meteora-ag/dynamic-bonding-curve-sdk';
@@ -11,7 +11,7 @@ import { DAMM_V2_MIGRATION_FEE_ADDRESS, DynamicBondingCurveClient, SwapMode, get
 // That endpoint has no websocket, so mainnet waits for confirmation by polling.
 export const CLUSTERS = {
   devnet: { label: 'Devnet', rpc: 'https://api.devnet.solana.com', explorer: 'devnet' },
-  mainnet: { label: 'Mainnet', rpc: () => window.location.origin + '/api/rpc/mainnet', explorer: null, mainnet: true, poll: true }
+  mainnet: { label: 'Mainnet', rpc: () => window.location.origin + '/api/rpc/mainnet', explorer: null, mainnet: true, poll: true, priority: 300000 }
 };
 
 // Each network has its own genesis hash. An action only continues if the RPC is the network the page says it is.
@@ -43,6 +43,17 @@ function explorerTx(cfg, sig) {
 }
 function explorerAddress(cfg, addr) {
   return 'https://explorer.solana.com/address/' + addr + clusterQuery(cfg);
+}
+
+// Priority fee in micro-lamports per compute unit. Mainnet defaults to cfg.priority; the page can override it from the server's setting.
+let priorityOverride = null;
+export function setPriority(microLamports) { const n = Number(microLamports); priorityOverride = Number.isFinite(n) && n >= 0 ? n : null; }
+// Adds a compute-unit price to a legacy transaction unless it already has one. Must run before the wallet signs.
+export function addPriority(tx, microLamports) {
+  if (!(microLamports > 0) || !tx || !Array.isArray(tx.instructions)) return tx;
+  const has = tx.instructions.some((ix) => ix.programId.equals(ComputeBudgetProgram.programId) && ix.data[0] === 3);
+  if (!has) tx.instructions.unshift(ComputeBudgetProgram.setComputeUnitPrice({ microLamports }));
+  return tx;
 }
 
 function config(cluster) {
@@ -85,6 +96,7 @@ export async function airdrop(cluster, address, sol) {
 
 // Dry run, ask Phantom to sign, add any extra signer, send, confirm. Returns the signature.
 async function signAndSend({ step, conn, cfg, wallet, tx, extraSigner, labels, dryRetries }) {
+  addPriority(tx, priorityOverride != null ? priorityOverride : (cfg.priority || 0));
   await phase(step, labels.dry, async (done) => {
     // dryRetries covers a brand new lookup table, which can take a moment before it can be used.
     let sim = null;

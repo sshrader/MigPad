@@ -45,6 +45,20 @@ A config cannot be edited. To try other numbers, create another and point `DBC_C
 2. On the coin page, buy until the Curve bar reaches 100%.
 3. If it does not graduate on its own, press **Migrate to DAMM v2** under Test trading. The page shows **Graduated** once the pool has migrated.
 
+## Mainnet
+
+Real SOL. Run a full devnet cycle first, and keep the mainnet settings in a separate `.env`.
+
+1. `node scripts/new-keypair.mjs ../migpad-mainnet-deployer.json` and fund it with about 0.1 SOL. Do not reuse the devnet key.
+2. Choose `DBC_FEE_CLAIMER`, the wallet that can claim the platform share. It is fixed forever, so use a wallet you will keep (ideally hardware).
+3. Get a mainnet RPC URL from a provider and set it as `SOLANA_RPC_URL`.
+4. Preview with `npm run dbc-config -- --check`; it should say mainnet. Create with `npm run dbc-config -- --confirm-mainnet`. **Permanent.**
+5. In the server's `.env`: `CLUSTER=mainnet`, `RPC_URL=<same RPC>`, `DBC_CONFIG=<the new config>`, `PUBLIC_URL`. The browser uses `/api/rpc/mainnet`, so the RPC key stays on the server.
+6. Buy, sell and Migrate also work on mainnet. Each asks you to confirm because it spends real SOL. Buys have no slippage limit.
+7. Mainnet transactions carry a priority fee (default 300000 micro-lamports per compute unit). Change it with `PRIORITY_MICROLAMPORTS`.
+
+The mainnet RPC proxy only allows a fixed list of calls (see `RPC_METHODS` in `server.js`). If a step works on devnet but fails on mainnet with "That call is not allowed", add the method there.
+
 ## Environment
 
 | Variable | Purpose |
@@ -57,6 +71,7 @@ A config cannot be edited. To try other numbers, create another and point `DBC_C
 | `DBC_CONFIG` | Address of the curve config (printed by `npm run dbc-config`). Turns launching on. |
 | `DBC_INITIAL_MC`, `DBC_MIGRATION_MC`, `DBC_FEE_BPS`, `DBC_CREATOR_FEE_PCT` | Used by `dbc-config` to build the curve. The server also reads them to show the numbers on the site; the real values live on-chain. |
 | `DBC_FEE_CLAIMER` | Wallet allowed to claim the platform share. Hardware wallet or multisig on mainnet. |
+| `PRIORITY_MICROLAMPORTS` | Mainnet priority fee per compute unit. Default 300000. |
 | `ADMIN_TOKEN` | Turns on `/admin` (curve overview and the fee claimer's claim). |
 | `BLOCKED_WORDS` | Extra comma-separated words to reject in names and descriptions. |
 

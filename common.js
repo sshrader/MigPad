@@ -22,7 +22,14 @@
   MP.api = function (path, opt) {
     return fetch(path, opt).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Request failed'); return j; }); });
   };
-  MP.lib = function () { return window.MigLaunch; };
+  MP.state = null;
+  fetch('/api/state').then(function (r) { return r.json(); }).then(function (j) { MP.state = j; }, function () {});
+  // The server can set the mainnet priority fee (PRIORITY_MICROLAMPORTS). Until it answers, the launcher's built-in default applies.
+  MP.lib = function () {
+    var l = window.MigLaunch;
+    if (l && MP.state && !MP.prioSet) { MP.prioSet = true; if (MP.state.priority != null) l.setPriority(MP.state.priority); }
+    return l;
+  };
   MP.short = function (a) { return a.slice(0, 4) + '…' + a.slice(-4); };
   MP.ago = function (t) {
     var s = (Date.now() - t) / 1000;
