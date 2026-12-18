@@ -43,7 +43,7 @@ A config cannot be edited. To try other numbers, create another and point `DBC_C
 
 1. Open `#launch`, generate a burner, back up the key, fund it (devnet faucet button), add an image, name and ticker, launch.
 2. On the coin page, buy until the Curve bar reaches 100%.
-3. The page shows **Graduated** once the pool has migrated.
+3. If it does not graduate on its own, press **Migrate to DAMM v2** under Test trading. The page shows **Graduated** once the pool has migrated.
 
 ## Environment
 
@@ -73,4 +73,4 @@ A config cannot be edited. To try other numbers, create another and point `DBC_C
 
 Server, pages and tests pass locally (`npm test`). The browser bundle builds and the pages load. The on-chain parts (create config, launch, buy/sell, claims) have **not** been run against a live network from the development sandbox, which cannot reach Solana RPC. Do a devnet run first.
 
-MigPad does not trigger the migration itself. If a graduated pool does not appear, check whether the config's migration option needs a keeper or a manual `migrateToDammV2` call.
+The coin page has a **Migrate to DAMM v2** button (devnet) that sends `migrateToDammV2` once the curve is full. It reads the DAMM v2 config from the curve config's migration fee option. It has not been run on-chain yet.

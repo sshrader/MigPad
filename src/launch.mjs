@@ -5,7 +5,7 @@ import {
   Connection, Keypair, PublicKey, Transaction, LAMPORTS_PER_SOL, SystemProgram
 } from '@solana/web3.js';
 import BN from 'bn.js';
-import { DynamicBondingCurveClient, SwapMode, getPriceFromSqrtPrice } from '@meteora-ag/dynamic-bonding-curve-sdk';
+import { DAMM_V2_MIGRATION_FEE_ADDRESS, DynamicBondingCurveClient, SwapMode, getPriceFromSqrtPrice } from '@meteora-ag/dynamic-bonding-curve-sdk';
 
 // Mainnet goes through this site's own /api/rpc/mainnet, so the private RPC address stays on the server.
 // That endpoint has no websocket, so mainnet waits for confirmation by polling.
@@ -103,8 +103,9 @@ async function signAndSend({ step, conn, cfg, wallet, tx, extraSigner, labels, d
   // Phantom signs first, then the new mint (if any) signs, so a wallet that adjusts the transaction cannot invalidate that signature.
   const signed = await phase(step, labels.sign, async (done) => {
     const s = await wallet.signTransaction(tx);
-    if (extraSigner) { if (typeof s.partialSign === 'function') s.partialSign(extraSigner); else s.sign([extraSigner]); }
-    done('ok', extraSigner ? 'Signed by your wallet and the new mint' : 'Signed by your wallet');
+    const extras = extraSigner ? [].concat(extraSigner) : [];
+    for (const x of extras) { if (typeof s.partialSign === 'function') s.partialSign(x); else s.sign([x]); }
+    done('ok', extras.length ? 'Signed by your wallet and ' + extras.length + ' extra key' + (extras.length === 1 ? '' : 's') : 'Signed by your wallet');
     return s;
   });
 
@@ -357,4 +358,38 @@ export async function tradeCoin({ cluster, wallet, user, mint, pool, side, amoun
     return t;
   });
   return await signAndSend({ step, conn, cfg, wallet, tx, labels: { dry: 'Dry run (' + side + ')', sign: 'Sign ' + side, send: 'Send ' + side } });
+}
+
+// ---------- Migration ----------
+// Once the curve is full, anyone can send the migration: it moves the liquidity to a DAMM v2 pool. The wallet only pays the
+// network fee and rent. The DAMM v2 config to use depends on the migration fee option stored in the curve config.
+export async function migrateCoin({ cluster, wallet, user, pool }, step) {
+  const cfg = config(cluster);
+  const conn = new Connection(cfg.rpc, 'confirmed');
+  const userKey = new PublicKey(user), poolKey = new PublicKey(pool);
+  const client = dbc(conn);
+  const dammConfig = await phase(step, 'Check pool', async (done) => {
+    await checkNetwork(conn, cfg);
+    const raw = await client.state.getPool(poolKey);
+    const f = fieldsOf((raw && raw.account) || raw);
+    if (!f) throw new Error('That pool could not be read.');
+    if (f.isMigrated !== 0) throw new Error('This coin has already migrated.');
+    const progress = await client.state.getPoolQuoteTokenCurveProgress(poolKey).catch(() => 0);
+    if (progress < 1) throw new Error('The curve is not full yet (' + (Math.round(progress * 1000) / 10) + '%).');
+    const pc = await client.state.getPoolConfig(f.config);
+    const c = (pc && pc.account) || pc;
+    const opt = c ? Number(c.migrationFeeOption) : NaN;
+    const key = DAMM_V2_MIGRATION_FEE_ADDRESS[opt];
+    if (!key) throw new Error('Unknown migration fee option ' + opt + ' in the curve config.');
+    done('ok', 'Curve full. DAMM v2 config ' + key.toBase58().slice(0, 4) + '… (fee option ' + opt + ')');
+    return key;
+  });
+  const built = await phase(step, 'Build migration', async (done) => {
+    const out = await client.migration.migrateToDammV2({ payer: userKey, pool: poolKey, dammConfig });
+    const t = out.transaction;
+    t.feePayer = userKey; t.recentBlockhash = (await conn.getLatestBlockhash('confirmed')).blockhash;
+    done('ok', 'Ready to send');
+    return { tx: t, signers: [out.firstPositionNftKeypair, out.secondPositionNftKeypair].filter(Boolean) };
+  });
+  return await signAndSend({ step, conn, cfg, wallet, tx: built.tx, extraSigner: built.signers, labels: { dry: 'Dry run (migrate)', sign: 'Sign migration', send: 'Send migration' } });
 }

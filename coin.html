@@ -89,7 +89,10 @@ function tradeCard(j,onTrade){
   var err=h('div',{class:'err small'}),log=h('div',{class:'log',style:'margin-top:10px'}),step=MP.logStep(log);
   c.appendChild(wsel);c.appendChild(info);
   c.appendChild(h('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px'},[amt,h('span',{class:'muted small',text:'SOL'}),buy]));
-  c.appendChild(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},sells));c.appendChild(err);c.appendChild(log);
+  c.appendChild(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},sells));
+  var mig=h('button',{class:'btn sm',type:'button',text:'Migrate to DAMM v2'});
+  c.appendChild(h('div',{style:'margin-top:14px;padding-top:12px;border-top:1px solid var(--line)'},[h('p',{class:'muted small',style:'margin:0 0 8px',text:'When the curve is full, send the migration. Any wallet can; it only pays the network fee.'}),mig]));
+  c.appendChild(err);c.appendChild(log);
   function signer(){
     if(wsel.value==='burner'){try{var b=MP.lib().burnerFromSecret(JSON.parse(MP.ls('migpad.burner')));return Promise.resolve({wallet:b.wallet,address:b.address})}catch(e){return Promise.reject(new Error('Could not load the burner.'))}}
     if(!MP.provider())return Promise.reject(new Error('No Solana wallet found in this browser.'));
@@ -104,6 +107,9 @@ function tradeCard(j,onTrade){
     signer().then(function(sg){return MP.lib().tradeCoin({cluster:j.cluster,wallet:sg.wallet,user:sg.address,mint:j.mint,pool:j.pool,side:side,amountSol:+amt.value,sellPct:pc},step)})
       .then(function(){setTimeout(refresh,2000);setTimeout(onTrade,2500)},function(e){err.textContent=e&&e.message||'That did not go through.'}).then(function(){busy=false})}
   buy.onclick=function(){go('buy')};
+  mig.onclick=function(){if(busy||!MP.lib())return;busy=true;err.textContent='';log.textContent='';
+    signer().then(function(sg){return MP.lib().migrateCoin({cluster:j.cluster,wallet:sg.wallet,user:sg.address,pool:j.pool},step)})
+      .then(function(){setTimeout(refresh,2000);setTimeout(onTrade,2500)},function(e){err.textContent=e&&e.message||'That did not go through.'}).then(function(){busy=false})};
   whenLib(refresh,function(){});
   return c;
 }
