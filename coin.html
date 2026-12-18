@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coin · MigPad</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/app.css">
+<style>
+.head{display:flex;gap:18px;align-items:center;padding:36px 0 22px;flex-wrap:wrap}
+.head img{width:96px;height:96px;border-radius:16px;object-fit:cover;background:var(--panel2)}
+.head h1{margin:0 0 4px;font-size:clamp(24px,4vw,34px)}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;align-items:start}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:18px}
+.checks{display:flex;flex-direction:column}
+.ck{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ck:last-child{border:0}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--dim)}
+.ck.ok .dot{background:var(--ok)}.ck.warn .dot{background:var(--warn)}.ck.bad .dot{background:var(--bad)}
+.ck b{font-weight:600;font-size:14.5px;display:block}
+.ck span{color:var(--mut);font-size:13.5px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat small{display:block;color:var(--mut);font-size:12px}.stat b{font:500 17px var(--mono)}
+.bar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;background:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}td{padding:7px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-family:var(--mono)}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.skel{color:var(--dim)}
+.log{font:13px var(--mono);display:flex;flex-direction:column;gap:6px}
+.log div{display:flex;gap:8px}.log .s{flex:none;width:14px}
+.log .ok .s{color:var(--ok)}.log .err .s{color:var(--bad)}.log .warn .s{color:var(--warn)}.log .run .s{color:var(--mut)}
+.log a{color:var(--fg);text-decoration:underline}
+.err{color:var(--bad);font-size:14px}
+.grad{border:1px solid var(--acc);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13.5px}
+</style>
+</head>
+<body class="sb">
+<header class="top"><div class="wrap">
+  <a class="logo" href="/"><img class="flame" src="/logo.svg" alt="">MigPad</a>
+  <nav><a href="/#explore"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Explore</span></a><a href="/#launch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c3-1 4-4 5-7s3-6 9-7c-1 6-4 8-7 9s-6 2-7 5z"/><circle cx="15" cy="9" r="1.5"/></svg><span>Launch</span></a><a href="/#claim"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 20h14"/></svg><span>Claim fees</span></a><a href="/#docs"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/></svg><span>Docs</span></a></nav>
+  <div class="wallet"><button class="btn sm wbtn" id="wbtn" type="button" aria-haspopup="menu" aria-expanded="false">Connect wallet</button><div class="wmenu" id="wmenu" role="menu" hidden></div></div>
+  <span class="net" id="net">…</span>
+</div></header>
+<main class="wrap" id="main"><p class="skel" style="padding:40px 0">Loading…</p></main>
+<footer><div class="wrap">These checks read public chain data. They describe what is there; they are not a safety rating.</div></footer>
+<script src="/common.js"></script>
+<script src="/launch.js" defer></script>
+<script>
+(function(){
+'use strict';
+var h=MP.h,short=MP.short,ago=MP.ago,fx=MP.fx,explorer=MP.explorer;
+var mint=location.pathname.split('/').pop();
+var cluster='devnet';
+function stat(l,v){return h('div',{class:'stat'},[h('small',{text:l}),h('b',{text:v})])}
+function whenLib(fn,fail){var tries=0;(function go(){if(MP.lib())return fn();if(tries++<40)return setTimeout(go,250);fail()})()}
+
+// ---------- market: curve progress, re-read after every trade and every 15 seconds ----------
+function marketCard(j){
+  var card=h('div',{class:'card'},[h('h2',{text:'Market'})]),body=h('div'),timer=null;card.appendChild(body);
+  function read(){
+    whenLib(function(){MP.lib().meteoraCurve(j.cluster,j.pool).then(function(m){body.textContent='';
+      var st=h('div',{class:'stats'});st.appendChild(stat('Market cap',fx(m.mcSol,1)+' SOL'));st.appendChild(stat('Price',fx(m.priceSol,9)+' SOL'));
+      st.appendChild(stat('Curve',m.migrated?'Graduated':fx(m.progress,1)+'%'));st.appendChild(stat('Pool',short(j.pool)));body.appendChild(st);
+      body.appendChild(h('div',{class:'bar'},[h('i',{style:'width:'+Math.min(100,m.migrated?100:(m.progress||0))+'%'})]));
+      if(m.migrated)body.appendChild(h('div',{class:'grad',text:'This coin has graduated. Its liquidity moved off the bonding curve to a DAMM v2 pool.'}));
+      else if((m.progress||0)>=100)body.appendChild(h('div',{class:'grad',text:'The curve is full. Migration is waiting to run; this page re-checks every 15 seconds.'}));
+      if(m.migrated&&timer){clearInterval(timer);timer=null}
+    },function(){body.textContent='Curve data is not available right now.'})},function(){body.textContent='Curve data is not available right now.'})}
+  body.appendChild(h('p',{class:'muted small',style:'margin:0',text:'Reading the curve…'}));
+  read();timer=setInterval(read,15000);
+  return {card:card,refresh:read};
+}
+
+// ---------- test trading ----------
+function tradeCard(j,onTrade){
+  var c=h('div',{class:'card'},[h('h2',{text:'Test trading'})]);
+  c.appendChild(h('p',{class:'muted small',style:'margin:0 0 12px',text:'Devnet only. Buy to fill the curve and trigger migration, sell to bring it back down. No slippage limit.'}));
+  var busy=false;
+  var wsel=h('select',{style:'margin-bottom:10px'});
+  if(MP.ls('migpad.burner'))wsel.appendChild(h('option',{value:'burner',text:'Burner in this browser'}));
+  wsel.appendChild(h('option',{value:'phantom',text:'Connected wallet'}));
+  var info=h('div',{class:'muted small',style:'margin:0 0 10px;overflow-wrap:anywhere'});
+  var amt=h('input',{type:'number',min:'0',step:'0.01',value:'0.1',style:'max-width:110px'});
+  var buy=h('button',{class:'btn sm pri',type:'button',text:'Buy'});
+  var sells=[25,50,100].map(function(pc){var b=h('button',{class:'btn sm',type:'button',text:'Sell '+pc+'%'});b.onclick=function(){go('sell',pc)};return b});
+  var err=h('div',{class:'err small'}),log=h('div',{class:'log',style:'margin-top:10px'}),step=MP.logStep(log);
+  c.appendChild(wsel);c.appendChild(info);
+  c.appendChild(h('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px'},[amt,h('span',{class:'muted small',text:'SOL'}),buy]));
+  c.appendChild(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},sells));c.appendChild(err);c.appendChild(log);
+  function signer(){
+    if(wsel.value==='burner'){try{var b=MP.lib().burnerFromSecret(JSON.parse(MP.ls('migpad.burner')));return Promise.resolve({wallet:b.wallet,address:b.address})}catch(e){return Promise.reject(new Error('Could not load the burner.'))}}
+    if(!MP.provider())return Promise.reject(new Error('No Solana wallet found in this browser.'));
+    if(MP.wallet)return Promise.resolve({wallet:MP.wallet.provider,address:MP.wallet.address});
+    return MP.provider().connect().then(function(r){return{wallet:MP.provider(),address:r.publicKey.toString()}})}
+  function refresh(){
+    if(!MP.lib())return;info.textContent='Reading…';
+    signer().then(function(sg){return Promise.all([MP.lib().balanceOf(j.cluster,sg.address),MP.lib().tokenBalance(j.cluster,sg.address,j.mint)]).then(function(r){info.textContent=short(sg.address)+' holds '+(+r[0]).toFixed(4)+' SOL and '+fx(r[1].ui,0)+' $'+j.symbol})}).then(null,function(e){info.textContent=e.message})}
+  wsel.onchange=refresh;
+  function go(side,pc){
+    if(busy||!MP.lib())return;busy=true;err.textContent='';log.textContent='';
+    signer().then(function(sg){return MP.lib().tradeCoin({cluster:j.cluster,wallet:sg.wallet,user:sg.address,mint:j.mint,pool:j.pool,side:side,amountSol:+amt.value,sellPct:pc},step)})
+      .then(function(){setTimeout(refresh,2000);setTimeout(onTrade,2500)},function(e){err.textContent=e&&e.message||'That did not go through.'}).then(function(){busy=false})}
+  buy.onclick=function(){go('buy')};
+  whenLib(refresh,function(){});
+  return c;
+}
+
+function render(j){
+  cluster=j.cluster;
+  var n=document.getElementById('net');n.textContent=j.cluster==='mainnet'?'Mainnet':'Devnet';if(j.cluster==='mainnet')n.className='net main';
+  document.title=j.name+' ($'+j.symbol+') · MigPad';
+  var m=document.getElementById('main');m.textContent='';
+  var img=h('img',{alt:''});if(j.image)img.src=j.image;
+  var chips=h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;align-items:center'},[h('span',{class:'chip live',text:'Meteora'}),j.burner?h('span',{class:'chip',text:'launched from a burner'}):null,h('span',{class:'muted small',text:ago(j.launchedAt)})]);
+  m.appendChild(h('div',{class:'head'},[img,h('div',{},[h('h1',{text:j.name}),h('div',{class:'mono muted',style:'margin-bottom:8px',text:'$'+j.symbol}),chips])]));
+  var cab=h('button',{class:'btn sm',type:'button',text:'Copy CA'});cab.onclick=function(){MP.copy(j.mint,cab)};
+  m.appendChild(h('div',{style:'display:flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:8px 10px;margin:0 0 18px;max-width:560px'},[h('code',{style:'font:13px var(--mono);overflow-wrap:anywhere;flex:1;min-width:0',text:j.mint}),cab]));
+  if(j.description)m.appendChild(h('p',{class:'lede',style:'margin:0 0 22px',text:j.description}));
+  var left=h('div',{class:'stack'}),right=h('div',{class:'stack'});
+  // checks
+  var tc=h('div',{class:'card'},[h('h2',{text:'Checks'})]);var list=h('div',{class:'checks'});
+  j.trust.forEach(function(t){list.appendChild(h('div',{class:'ck '+t.status},[h('i',{class:'dot'}),h('div',{},[h('b',{text:t.label}),h('span',{text:t.detail})])]))});
+  tc.appendChild(list);left.appendChild(tc);
+  // holders
+  var oc=j.onchain||{};
+  if(oc.holders&&oc.holders.length){var hc=h('div',{class:'card'},[h('h2',{text:'Top holders'})]);var tb=h('table');
+    oc.holders.slice(0,10).forEach(function(r){var tag=r.isCurve?' · pool':r.isDev?' · creator':'';var td=h('td',{});
+      if(r.owner)td.appendChild(h('a',{class:'mono',href:explorer(j.cluster,'address/'+r.owner),target:'_blank',rel:'noopener',text:r.short}));else td.appendChild(document.createTextNode(r.short));
+      if(tag)td.appendChild(h('span',{class:'muted',text:tag}));tb.appendChild(h('tr',{},[td,h('td',{text:fx(r.pct,2)+'%'})]))});hc.appendChild(tb);left.appendChild(hc)}
+  // market and trading
+  var mk=j.pool?marketCard(j):null;
+  if(mk)right.appendChild(mk.card);else right.appendChild(h('div',{class:'card'},[h('h2',{text:'Market'}),h('p',{class:'muted small',style:'margin:0',text:'Curve data is not available right now.'})]));
+  if(j.cluster==='devnet'&&j.pool)right.appendChild(tradeCard(j,function(){if(mk)mk.refresh()}));
+  // links
+  var lc=h('div',{class:'card'},[h('h2',{text:'Links'})]);var lk=h('div',{class:'links'});
+  lk.appendChild(h('a',{class:'btn sm',href:explorer(j.cluster,'address/'+j.mint),target:'_blank',rel:'noopener',text:'Mint'}));
+  if(j.pool)lk.appendChild(h('a',{class:'btn sm',href:explorer(j.cluster,'address/'+j.pool),target:'_blank',rel:'noopener',text:'Pool'}));
+  lk.appendChild(h('a',{class:'btn sm',href:explorer(j.cluster,'tx/'+j.signature),target:'_blank',rel:'noopener',text:'Launch tx'}));
+  if(j.cluster==='mainnet')lk.appendChild(h('a',{class:'btn sm',href:'https://jup.ag/tokens/'+j.mint,target:'_blank',rel:'noopener',text:'Jupiter'}));
+  [['twitter','X'],['post','X post'],['telegram','Telegram'],['website','Website']].forEach(function(p){if(j[p[0]])lk.appendChild(h('a',{class:'btn sm',href:j[p[0]],target:'_blank',rel:'noopener nofollow',text:p[1]}))});
+  lc.appendChild(lk);right.appendChild(lc);
+  // details
+  var fc=h('div',{class:'card'},[h('h2',{text:'Details'})]);var ft=h('table');
+  function row(a,b){ft.appendChild(h('tr',{},[h('td',{text:a}),b]))}
+  row('Mint',h('td',{class:'mono',text:short(j.mint)}));
+  row('Launched by',h('td',{},[h('a',{class:'mono',href:explorer(j.cluster,'address/'+j.creator),target:'_blank',rel:'noopener',text:short(j.creator)})]));
+  row('Supply',h('td',{text:oc.supply?fx(oc.supply,0):'–'}));fc.appendChild(ft);right.appendChild(fc);
+  m.appendChild(h('div',{class:'cols'},[left,right]));
+}
+fetch('/api/coin/'+mint).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Not found');return j})}).then(render).catch(function(e){
+  var m=document.getElementById('main');m.textContent='';m.appendChild(h('div',{style:'margin:40px 0;padding:40px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line2);border-radius:12px',text:e.message}))});
+MP.initWallet({cluster:function(){return cluster}});
+})();
+</script>
+</body>
+</html>

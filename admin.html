@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Admin · MigPad</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/app.css">
+<style>
+.pg{padding:36px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat small{display:block;color:var(--mut);font-size:12.5px}.stat b{font:500 22px var(--mono)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:560px}
+th{text-align:left;color:var(--mut);font-weight:500;font-size:12px;letter-spacing:.05em;text-transform:uppercase;padding:12px 14px;border-bottom:1px solid var(--line)}
+td{padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap}tr:last-child td{border:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.err{color:var(--bad);font-size:14px;margin-top:10px}
+.log{font:13px var(--mono);display:flex;flex-direction:column;gap:6px}
+.log div{display:flex;gap:8px}.log .s{flex:none;width:14px}
+.log .ok .s{color:var(--ok)}.log .err .s{color:var(--bad)}.log .warn .s{color:var(--warn)}.log .run .s{color:var(--mut)}
+.log a{color:var(--fg);text-decoration:underline}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="/"><img class="flame" src="/logo.svg" alt="">MigPad <span class="muted small" style="font-weight:500">admin</span></a><div class="wallet" style="margin-left:auto"><button class="btn sm wbtn" id="wbtn" type="button" aria-haspopup="menu" aria-expanded="false">Connect wallet</button><div class="wmenu" id="wmenu" role="menu" hidden></div></div><span class="net" id="net" style="margin-left:0">…</span></div></header>
+<main class="wrap pg">
+  <div id="gate" class="card" style="max-width:420px"><h2>Admin token</h2><input id="tok" type="password" placeholder="ADMIN_TOKEN" autocomplete="off"><div class="row" style="margin-top:12px"><button class="btn pri" id="enter">Open</button></div><div class="err" id="gerr"></div></div>
+  <div id="dash" hidden>
+    <div class="row" style="justify-content:space-between"><h1 style="font-size:28px;margin:0;text-align:left">Pad overview</h1><div class="row"><button class="btn sm" id="refresh">Refresh</button><button class="btn sm" id="lock">Lock</button></div></div>
+    <div class="stats" id="stats"></div>
+    <div class="card" style="margin-bottom:16px"><h2>Fee claimer share</h2>
+      <p class="muted small" style="margin:0 0 12px">Your share of trading fees is built into the curve config. Only the config's fee claimer wallet can claim it: <span class="mono" id="mclaimer">…</span> Connect that wallet with the button in the header.</p>
+      <div class="stats" style="margin:0 0 12px"><div class="stat"><small>Waiting to claim</small><b id="mwait">…</b></div><div class="stat"><small>Pools</small><b id="mpools">…</b></div></div>
+      <div class="row"><button class="btn pri" id="mclaim" disabled>Claim all</button><span class="muted small" id="mmsg"></span></div><div class="log" id="mlog" style="margin-top:10px"></div>
+    </div>
+    <div class="tw"><table><thead><tr><th>Coin</th><th>Launched</th><th>By</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+</main>
+<script src="/common.js"></script>
+<script src="/launch.js" defer></script>
+<script>
+(function(){
+'use strict';
+var h=MP.h,short=MP.short,ago=MP.ago,ex=MP.explorer;
+var $=function(id){return document.getElementById(id)};
+function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){return null}return null}
+var D=null,M=null,busy=false;
+function load(){
+  var t=ss('mp.admin');if(!t)return;$('gerr').textContent='';
+  fetch('/api/admin/launches',{method:'POST',headers:{Authorization:'Bearer '+t}}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Failed');return j})})
+  .then(function(j){D=j;$('gate').hidden=true;$('dash').hidden=false;$('net').textContent=j.cluster==='mainnet'?'Mainnet':'Devnet';draw();readMeteora()},
+    function(e){ss('mp.admin',null);$('gate').hidden=false;$('dash').hidden=true;$('gerr').textContent=e.message})}
+$('enter').onclick=function(){ss('mp.admin',$('tok').value.trim());$('tok').value='';load()};
+$('tok').addEventListener('keydown',function(e){if(e.key==='Enter')$('enter').click()});
+$('lock').onclick=function(){ss('mp.admin',null);D=null;$('dash').hidden=true;$('gate').hidden=false};
+$('refresh').onclick=load;
+function draw(){
+  var st=$('stats');st.textContent='';
+  [['Coins launched',D.launches.length],['From burners',D.launches.filter(function(l){return l.burner}).length],['Curve config',D.dbcConfig?short(D.dbcConfig):'not set']].forEach(function(x){st.appendChild(h('div',{class:'stat'},[h('small',{text:x[0]}),h('b',{text:String(x[1])})]))});
+  var rows=$('rows');rows.textContent='';
+  if(!D.launches.length)rows.appendChild(h('tr',{},[h('td',{colspan:'4',class:'muted',text:'No launches yet.'})]));
+  D.launches.forEach(function(l){rows.appendChild(h('tr',{},[h('td',{},[h('a',{href:'/coin/'+l.mint,style:'text-decoration:underline',text:l.name+' $'+l.symbol})]),h('td',{text:ago(l.at)}),h('td',{},[h('a',{class:'mono',href:ex(D.cluster,'address/'+l.wallet),target:'_blank',rel:'noopener',text:short(l.wallet)})]),h('td',{})]))})}
+function readMeteora(){
+  if(!D||!D.dbcConfig)return;
+  if(!MP.lib()){setTimeout(readMeteora,500);return}
+  MP.lib().meteoraPartnerFees(D.cluster,D.dbcConfig).then(function(m){M=m;$('mclaimer').textContent=m.claimer||'unknown';var t=m.rows.reduce(function(a,r){return a+r.sol},0);$('mwait').textContent=t.toFixed(6)+' SOL';$('mpools').textContent=m.rows.length;mbtn()},function(e){$('mmsg').textContent='Could not read: '+e.message})}
+function mbtn(){var ok=M&&MP.wallet&&M.claimer&&MP.wallet.address===M.claimer&&M.rows.some(function(r){return r.sol>0});$('mclaim').disabled=!(ok&&!busy);
+  $('mmsg').textContent=!MP.wallet?'Connect the fee claimer wallet.':M&&M.claimer&&MP.wallet.address!==M.claimer?'The connected wallet is not the fee claimer.':''}
+$('mclaim').onclick=function(){if(busy||!M||!MP.wallet)return;busy=true;$('mclaim').disabled=true;$('mlog').textContent='';var step=MP.logStep($('mlog')),i=0,rows=M.rows.filter(function(r){return r.sol>0});
+  (function nx(){if(i>=rows.length){busy=false;readMeteora();return}var r=rows[i++];
+    MP.lib().claimMeteoraPartnerFees({cluster:D.cluster,wallet:MP.wallet.provider,user:MP.wallet.address,pool:r.pool,raw:r.raw},step).then(nx,function(e){busy=false;$('mmsg').textContent=e&&e.message||'Claim failed.';mbtn()})})()};
+MP.initWallet({cluster:function(){return D?D.cluster:'devnet'},onChange:mbtn});
+load();
+})();
+</script>
+</body>
+</html>

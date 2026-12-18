@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MigPad</title>
+<meta name="description" content="A Meteora Dynamic Bonding Curve launchpad for testing coin migrations.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/app.css">
+<style>
+html,body{overflow-x:clip}
+.hero{padding:56px 0 28px;text-align:center}.hero .lede{margin:0 auto}
+.explore-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 22px}
+.search{max-width:260px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tile{display:flex;gap:12px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);text-decoration:none;min-width:0}
+.tile:hover{border-color:var(--line2);background:var(--panel2)}
+.tile img{width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--panel2);flex:none}
+.tile .t{min-width:0;display:flex;flex-direction:column;gap:3px}
+.tile b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.tile .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.empty{padding:40px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line2);border-radius:var(--r)}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:18px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:480px){.row2{grid-template-columns:1fr}}
+.field{margin-bottom:14px}
+.drop{display:flex;align-items:center;gap:14px;border:1px dashed var(--line2);border-radius:12px;padding:12px;cursor:pointer;background:var(--bg)}
+.drop:hover{border-color:var(--acc)}
+.drop img{width:64px;height:64px;border-radius:10px;object-fit:cover;display:none}
+.drop .ph{width:64px;height:64px;border-radius:10px;background:var(--panel2);display:grid;place-items:center;color:var(--dim);font-size:22px}
+.seg{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:6px;background:var(--bg);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.seg button{border:0;background:transparent;color:var(--mut);font:600 13.5px var(--sans);padding:9px;border-radius:9px;cursor:pointer}
+.seg button.on{background:var(--panel2);color:var(--fg)}
+.addr{display:flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:8px 10px}
+.addr code{font:13px var(--mono);overflow-wrap:anywhere;flex:1;min-width:0}
+.bal{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 4px}
+.bal b{font:500 22px var(--mono)}
+.bar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
+.note{font-size:13px;color:var(--mut);border-left:2px solid var(--line2);padding:2px 0 2px 12px;margin:12px 0}
+.note.warn{border-color:var(--warn)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:12px 0;cursor:pointer}
+.check input{width:auto;margin-top:4px}
+.sum{width:100%;border-collapse:collapse;font-size:14px}
+.sum td{padding:7px 0;border-bottom:1px solid var(--line)}.sum td:last-child{text-align:right;font-family:var(--mono)}
+.sum tr:last-child td{border:0}
+.log{font:13px var(--mono);display:flex;flex-direction:column;gap:6px}
+.log div{display:flex;gap:8px}.log .s{flex:none;width:14px}
+.log .ok .s{color:var(--ok)}.log .err .s{color:var(--bad)}.log .warn .s{color:var(--warn)}.log .run .s{color:var(--mut)}
+.log a{color:var(--fg);text-decoration:underline}
+.err{color:var(--bad);font-size:14px}
+.done{border:1px solid var(--line2);background:var(--panel2);border-radius:var(--r);padding:16px;margin-top:14px}
+.steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+</style>
+</head>
+<body class="sb">
+<header class="top"><div class="wrap">
+  <a class="logo" href="/"><img class="flame" src="/logo.svg" alt="">MigPad</a>
+  <nav><a href="#explore" id="nav-explore"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Explore</span></a><a href="#launch" id="nav-launch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c3-1 4-4 5-7s3-6 9-7c-1 6-4 8-7 9s-6 2-7 5z"/><circle cx="15" cy="9" r="1.5"/></svg><span>Launch</span></a><a href="#claim" id="nav-claim"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 20h14"/></svg><span>Claim fees</span></a><a href="#docs" id="nav-docs"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/></svg><span>Docs</span></a></nav>
+  <div class="wallet"><button class="btn sm wbtn" id="wbtn" type="button" aria-haspopup="menu" aria-expanded="false">Connect wallet</button><div class="wmenu" id="wmenu" role="menu" hidden></div></div>
+  <span class="net" id="net">…</span>
+</div></header>
+
+<main class="wrap">
+
+<section id="v-explore" hidden>
+  <div class="hero">
+    <h1>Test coin migrations<br>on a Meteora curve.</h1>
+    <p class="lede">Launch a coin on a Meteora Dynamic Bonding Curve, trade it until the curve fills, and watch it graduate. Devnet by default. Keys stay in your browser.</p>
+    <p style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><a class="btn pri" href="#launch">Launch a coin</a><a class="btn" href="#docs">Docs</a></p>
+  </div>
+  <div class="note" id="notlive" hidden>Launching is off: this server has no <span class="mono">DBC_CONFIG</span> yet. Create the curve config with <span class="mono">npm run dbc-config</span> and set it. See Docs.</div>
+  <div class="explore-bar"><input class="search" id="q" placeholder="Search name or ticker" aria-label="Search"></div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section id="v-launch" hidden>
+  <div class="hero" style="padding-bottom:18px"><h1 style="font-size:clamp(26px,4vw,36px)">Launch a coin</h1><p class="lede">Add the basics, pick the wallet that signs, and launch onto the Meteora curve.</p></div>
+  <div class="cols">
+    <div class="stack">
+      <div class="card">
+        <h2>1 · Coin</h2>
+        <div class="field"><label>Image (PNG, JPG, GIF or WEBP, up to 3 MB)</label>
+          <label class="drop" for="img"><span class="ph" id="ph">+</span><img id="prev" alt=""><span class="muted small" id="imgname">Click to choose a file</span></label>
+          <input type="file" id="img" accept="image/png,image/jpeg,image/gif,image/webp" hidden></div>
+        <div class="row2 field"><div><label for="name">Name</label><input id="name" maxlength="32" placeholder="Migration Test" autocomplete="off"></div>
+          <div><label for="sym">Ticker</label><input id="sym" maxlength="10" placeholder="MIGT" autocomplete="off"></div></div>
+        <div class="field"><label for="desc">Description</label><textarea id="desc" rows="3" maxlength="280" placeholder="What is it? Keep it short."></textarea></div>
+        <div class="row2 field"><div><label for="tw">X (optional)</label><input id="tw" placeholder="@handle or post link" autocomplete="off"></div>
+          <div><label for="tg">Telegram (optional)</label><input id="tg" placeholder="t.me/group" autocomplete="off"></div></div>
+        <div class="field"><label for="xp">X post (optional)</label><input id="xp" placeholder="https://x.com/yourname/status/123…" autocomplete="off"></div>
+        <div class="field" style="margin:0"><label for="web">Website (optional)</label><input id="web" placeholder="https://" autocomplete="off"></div>
+      </div>
+      <div class="card">
+        <h2>2 · Wallet</h2>
+        <div class="seg" id="mode"><button data-m="burner" class="on">Fresh burner wallet</button><button data-m="phantom">Connect my wallet</button></div>
+        <div id="m-burner" style="margin-top:14px"></div>
+        <div id="m-phantom" hidden style="margin-top:14px"></div>
+      </div>
+    </div>
+    <div class="stack" style="position:sticky;top:76px">
+      <div class="card">
+        <h2>3 · Buy and launch</h2>
+        <div class="field"><label for="buy">Your first buy (SOL, optional)</label><input id="buy" type="number" min="0" step="0.01" value="0"></div>
+        <table class="sum" id="sum"></table>
+        <div class="note" id="feenote"></div>
+        <div class="field"><label for="after">After launch</label><select id="after"><option value="stay">Stay on this page</option><option value="coin">Open coin page in a new tab</option></select></div>
+        <button class="btn pri" id="go" style="width:100%;margin-top:6px" disabled>Launch</button>
+        <div class="err" id="err" style="margin-top:10px"></div>
+      </div>
+      <div class="card" id="logcard" hidden><h2>Progress</h2><div class="log" id="log"></div><div id="result"></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-claim" hidden>
+  <div class="hero" style="padding-bottom:18px"><h1 style="font-size:clamp(26px,4vw,36px)">Claim fees</h1><p class="lede">Creator fees build up as people trade your coins. Load the wallet that launched them and claim.</p></div>
+  <div class="cols">
+    <div class="stack">
+      <div class="card"><h2>1 · Wallet</h2>
+        <div class="seg" id="cmode" style="--n:3"><button data-m="burner" class="on">This browser</button><button data-m="key">Paste a key</button><button data-m="phantom">Connect wallet</button></div>
+        <div id="c-burner" style="margin-top:14px"></div>
+        <div id="c-key" hidden style="margin-top:14px"><label for="ckey">Private key (base58) or the backup file contents</label><textarea id="ckey" rows="3" autocomplete="off" spellcheck="false" style="font-family:var(--mono);font-size:13px"></textarea><div class="muted small" style="margin:6px 0 10px">Used in this page only. It is never sent anywhere.</div><button class="btn" id="cload" type="button">Load wallet</button></div>
+        <div id="c-phantom" hidden style="margin-top:14px"></div>
+        <div class="err" id="cerr" style="margin-top:10px"></div>
+      </div>
+      <div class="card" id="ccoins-card" hidden><h2>2 · Your coins</h2><div id="ccoins"></div></div>
+    </div>
+    <div class="stack" style="position:sticky;top:76px">
+      <div class="card"><h2>How claiming works</h2><p class="muted small" style="margin:0 0 10px">The trading fee and the creator's share are fixed in the curve config. Fees collect per coin. <b style="color:var(--fg)">Claim</b> sends that coin's waiting creator fees to the wallet that launched it, as SOL.</p><p class="muted small" style="margin:0">To move them on, use <a href="#launch" style="text-decoration:underline">Sweep</a> on the Launch page.</p></div>
+      <div class="card" id="clogcard" hidden><h2>Progress</h2><div class="log" id="clog"></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-docs" hidden>
+  <div class="docs">
+    <aside class="docs-nav" aria-label="On this page">
+      <b>Docs</b>
+      <a href="#docs" data-s="overview">Overview</a>
+      <a href="#docs" data-s="flow">Testing a migration</a>
+      <a href="#docs" data-s="setup">Curve setup</a>
+      <a href="#docs" data-s="wallets">Wallets</a>
+      <a href="#docs" data-s="fees">Fees</a>
+      <a href="#docs" data-s="limits">Limits</a>
+    </aside>
+    <article class="docs-body">
+      <section id="d-overview"><h1>Docs</h1>
+        <p class="lede">MigPad launches coins on a Meteora Dynamic Bonding Curve. Every coin is a pool made from one curve config, so the curve shape, the fees and what happens at graduation are the same for every coin and are set on-chain.</p></section>
+
+      <section id="d-flow"><h2>Testing a migration</h2>
+        <ol class="steps">
+          <li><i>1</i><b>Launch</b><span>Make a burner, fund it with devnet SOL, launch a coin.</span></li>
+          <li><i>2</i><b>Fill the curve</b><span>Buy from the coin page until the curve reaches 100%.</span></li>
+          <li><i>3</i><b>Graduate</b><span>The pool migrates to a locked DAMM v2 pool. The coin page shows Graduated.</span></li>
+        </ol>
+        <p style="margin-top:14px">Filling the curve with the default settings takes about 87 SOL, which is a lot of devnet SOL. For testing, create the curve config with a low migration market cap (see Curve setup) so a few SOL fills it.</p></section>
+
+      <section id="d-setup"><h2>Curve setup</h2>
+        <ul>
+          <li><b>One-time.</b> <span class="mono">npm run dbc-config</span> creates the curve config on Solana and prints <span class="mono">DBC_CONFIG</span>. Set it on the server and restart.</li>
+          <li><b>Check first.</b> <span class="mono">npm run dbc-config -- --check</span> prints the numbers and sends nothing.</li>
+          <li><b>Tune it.</b> <span class="mono">DBC_INITIAL_MC</span> and <span class="mono">DBC_MIGRATION_MC</span> (market caps in SOL) set the start and the graduation point. <span class="mono">DBC_FEE_BPS</span> and <span class="mono">DBC_CREATOR_FEE_PCT</span> set the fee.</li>
+          <li><b>Permanent.</b> A config cannot be edited. To try different numbers, create another one and point <span class="mono">DBC_CONFIG</span> at it. Coins launched from the old one keep working.</li>
+        </ul></section>
+
+      <section id="d-wallets"><h2>Wallets</h2>
+        <ul>
+          <li><b>Burner.</b> A new keypair made in this browser. The key never leaves your device. Back it up before you fund it: clearing browser data deletes it.</li>
+          <li><b>Phantom.</b> Launch from a wallet you already have. Then the coin is linked to that wallet.</li>
+          <li><b>Sweep</b> sends leftover SOL from the burner to an address you choose. Tokens stay in the burner.</li>
+        </ul></section>
+
+      <section id="d-fees"><h2>Fees</h2>
+        <div id="docfees" class="stack"><p class="muted">Loading…</p></div>
+        <p class="muted small" style="margin-top:12px">Nothing is taken from your first buy. Network fees and rent go to Solana.</p></section>
+
+      <section id="d-limits"><h2>Limits</h2>
+        <ul>
+          <li><b>A test tool.</b> Buys and sells on the coin page have no slippage limit. Use them on devnet.</li>
+          <li><b>Mainnet is real money</b> and the curve config is permanent. Run on devnet until the numbers are what you want.</li>
+          <li><b>Lose the key, lose the money.</b> The server never has it.</li>
+        </ul></section>
+    </article>
+  </div>
+</section>
+
+</main>
+<footer><div class="wrap">MigPad is a non-custodial test tool. Tokens are risky; nothing here is financial advice.</div></footer>
+
+<script src="/common.js"></script>
+<script src="/launch.js" defer></script>
+<script>
+(function(){
+'use strict';
+var h=MP.h,api=MP.api,ls=MP.ls,short=MP.short,copy=MP.copy,ago=MP.ago;
+var $=function(id){return document.getElementById(id)};
+var S={cluster:'devnet',live:false,meteora:null,mode:'burner',burner:null,bal:0,imgData:'',saved:false,busy:false,maxBuy:5};
+function B(){return MP.lib()}
+function fail(m){$('err').textContent=m||''}
+var logStep=MP.logStep($('log'));
+
+// ---------- routing ----------
+var VIEWS=['explore','launch','claim','docs'];
+function route(){var v=(location.hash||'#explore').slice(1);if(VIEWS.indexOf(v)<0)v='explore';
+  VIEWS.forEach(function(n){$('v-'+n).hidden=n!==v;$('nav-'+n).className=n===v?'on':''});
+  if(v==='explore')loadGrid();if(v==='launch')updateAll();if(v==='claim')claimInit();if(v==='docs')docsInit()}
+window.addEventListener('hashchange',route);
+
+// ---------- docs ----------
+var docsDone=false;
+function docFees(){var b=$('docfees');b.textContent='';var m=S.meteora;
+  b.appendChild(h('div',{class:'card'},[h('h3',{text:'Meteora curve'}),h('p',{text:m?'Every trade pays '+(m.feeBps/100)+'%. Meteora keeps 20% of it. '+(m.creatorPct>0?'Of the rest, '+m.creatorPct+'% goes to the creator and the remainder to the fee claimer.':'The rest goes to the fee claimer; the creator earns nothing from trading fees.')+' These are fixed in the curve config on-chain.':'No curve config is set on this server yet.'}),m&&m.migrationMc?h('p',{class:'muted small',style:'margin-top:8px',text:'Curve runs from a '+m.initialMc+' SOL to a '+m.migrationMc+' SOL market cap, then graduates.'}):null]))}
+function docsInit(){if(docsDone)return;docsDone=true;
+  var links=document.querySelectorAll('.docs-nav a[data-s]');
+  links.forEach(function(a){a.onclick=function(e){e.preventDefault();var t=$('d-'+a.getAttribute('data-s'));if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}});
+  if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting)links.forEach(function(a){a.className=('d-'+a.getAttribute('data-s'))===en.target.id?'on':''})})},{rootMargin:'-20% 0px -70% 0px'});document.querySelectorAll('.docs-body > section').forEach(function(x){io.observe(x)})}}
+
+// ---------- explore ----------
+var qt;$('q').addEventListener('input',function(){clearTimeout(qt);qt=setTimeout(loadGrid,250)});
+function loadGrid(){api('/api/launches?q='+encodeURIComponent($('q').value)).then(function(j){var g=$('grid');g.textContent='';
+  if(!j.launches.length){g.className='';g.appendChild(h('div',{class:'empty',text:$('q').value?'Nothing matches.':'No launches yet. Be the first.'}));return}
+  g.className='grid';j.launches.forEach(function(l,i){var a=h('a',{class:'tile rise',href:'/coin/'+l.mint,style:'animation-delay:'+Math.min(i,12)*0.04+'s'});var img=h('img',{alt:'',loading:'lazy'});if(l.image)img.src=l.image;a.appendChild(img);
+    a.appendChild(h('div',{class:'t'},[h('b',{text:l.name}),h('span',{class:'mono muted small',text:'$'+l.symbol}),h('span',{class:'meta'},[l.burner?h('span',{class:'chip',text:'burner'}):null,h('span',{class:'muted small',text:ago(l.at)})])]));g.appendChild(a)})
+  }).catch(function(e){$('grid').textContent=e.message})}
+
+// ---------- launch: image ----------
+$('img').addEventListener('change',function(){var f=this.files[0];if(!f)return;if(f.size>3*1024*1024){fail('That image is over 3 MB.');this.value='';return}
+  var r=new FileReader();r.onload=function(){S.imgData=r.result;$('prev').src=r.result;$('prev').style.display='block';$('ph').style.display='none';$('imgname').textContent=f.name;fail('');updateAll()};r.readAsDataURL(f)});
+
+// ---------- launch: wallet ----------
+$('mode').addEventListener('click',function(e){var m=e.target.getAttribute&&e.target.getAttribute('data-m');if(!m)return;S.mode=m;
+  Array.prototype.forEach.call(this.children,function(b){b.className=b.getAttribute('data-m')===m?'on':''});$('m-burner').hidden=m!=='burner';$('m-phantom').hidden=m!=='phantom';updateAll()});
+function loadBurner(){var raw=ls('migpad.burner');if(!raw||!B())return;try{S.burner=B().burnerFromSecret(JSON.parse(raw));S.saved=ls('migpad.saved')==='1'}catch(e){S.burner=null}}
+function keyText(){return B().secretToBase58(Uint8Array.from(S.burner.secret))}
+function backupBlock(){var wrap=h('div');
+  wrap.appendChild(h('div',{class:'note warn',text:'Back up the key before you fund this wallet. It lives only in this browser; clearing site data deletes it.'}));
+  var row=h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'});
+  var rv=h('button',{class:'btn sm',type:'button',text:'Reveal key'});var keybox=h('div',{class:'addr',hidden:'',style:'margin-top:10px'});var kc=h('code',{});keybox.appendChild(kc);
+  rv.onclick=function(){if(keybox.hidden){kc.textContent=keyText();keybox.hidden=false;rv.textContent='Hide key'}else{kc.textContent='';keybox.hidden=true;rv.textContent='Reveal key'}};
+  var ck=h('button',{class:'btn sm',type:'button',text:'Copy key'});ck.onclick=function(){copy(keyText(),ck)};
+  var dl=h('button',{class:'btn sm',type:'button',text:'Download backup'});dl.onclick=function(){var blob=new Blob([JSON.stringify(S.burner.secret)],{type:'application/json'});var u=URL.createObjectURL(blob);var x=h('a',{href:u,download:'migpad-'+short(S.burner.address)+'.json'});document.body.appendChild(x);x.click();x.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)};
+  [rv,ck,dl].forEach(function(x){row.appendChild(x)});wrap.appendChild(row);wrap.appendChild(keybox);return wrap}
+function needSol(){return Math.max(0,+$('buy').value||0)+(S.cluster==='mainnet'?0.04:0.06)}
+function updateBalUi(){var v=$('balv');if(!v)return;v.textContent=S.bal.toFixed(4)+' SOL';var need=needSol();$('balbar').style.width=Math.min(100,S.bal/need*100)+'%';$('needtxt').textContent=S.bal>=need?'Enough to launch.':'Needs about '+need.toFixed(3)+' SOL: your buy plus network fees and account rent.'}
+function drawBurner(){var box=$('m-burner');box.textContent='';
+  if(!S.burner){box.appendChild(h('p',{class:'muted small',style:'margin:0 0 12px',text:'A new wallet is made in this browser. The private key is never sent to MigPad.'}));
+    var b=h('button',{class:'btn pri',type:'button',text:'Generate burner wallet'});
+    b.onclick=function(){if(!B())return fail('The launcher is still loading. Try again in a moment.');S.burner=B().newBurner();S.saved=false;ls('migpad.burner',JSON.stringify(S.burner.secret));ls('migpad.saved','0');drawBurner();pollBal();updateAll()};box.appendChild(b);return}
+  var a=h('div',{class:'addr'},[h('code',{text:S.burner.address})]);var cb=h('button',{class:'btn sm',type:'button',text:'Copy'});cb.onclick=function(){copy(S.burner.address,cb)};a.appendChild(cb);
+  box.appendChild(h('label',{text:'Burner address (send SOL here)'}));box.appendChild(a);
+  box.appendChild(h('div',{class:'bal'},[h('span',{class:'muted small',text:'Balance'}),h('b',{id:'balv',text:S.bal.toFixed(4)+' SOL'})]));
+  box.appendChild(h('div',{class:'bar'},[h('i',{id:'balbar'})]));box.appendChild(h('div',{class:'muted small',id:'needtxt',style:'margin-top:6px'}));
+  if(S.cluster==='devnet'){var fb=h('button',{class:'btn sm',type:'button',style:'margin-top:10px',text:'Devnet faucet (1 SOL)'});fb.onclick=function(){fb.disabled=true;B().airdrop('devnet',S.burner.address,1).then(function(){pollBal()},function(e){fail('Faucet: '+e.message)}).then(function(){fb.disabled=false})};box.appendChild(fb)}
+  box.appendChild(backupBlock());
+  var swb=h('div',{style:'margin-top:16px;padding-top:14px;border-top:1px solid var(--line)'});swb.appendChild(h('label',{text:'Sweep SOL out of this burner'}));var swi=h('input',{id:'swto2',placeholder:'Destination address'});swb.appendChild(swi);
+  swb.appendChild(h('div',{class:'muted small',style:'margin:6px 0 8px',text:'Sends all SOL, minus the network fee. Tokens stay in the burner.'}));
+  var swst=h('div',{class:'small',style:'margin-top:8px;overflow-wrap:anywhere'});var swbtn=h('button',{class:'btn sm',type:'button',text:'Sweep SOL'});
+  swbtn.onclick=function(){var to=swi.value.trim();var say=function(t,bad){swst.textContent=t;swst.style.color=bad?'var(--bad)':'var(--mut)'};
+    if(!MP.isAddr(to))return say('Enter a valid destination address.',1);if(!B())return say('The launcher is still loading. Try again in a moment.',1);if(S.bal<=0.00001)return say('This burner has no SOL to sweep.',1);
+    swbtn.disabled=true;say('Sweeping…');$('logcard').hidden=false;$('log').textContent='';
+    B().sweep({cluster:S.cluster,burner:S.burner,to:to},logStep).then(function(){say('Swept to '+short(to)+'.');pollBal()},function(e){say('Sweep failed: '+(e&&e.message||e),1)}).then(function(){swbtn.disabled=false})};
+  swb.appendChild(swbtn);swb.appendChild(swst);box.appendChild(swb);
+  var lab=h('label',{class:'check'});var cbx=h('input',{type:'checkbox'});cbx.checked=S.saved;cbx.onchange=function(){S.saved=cbx.checked;ls('migpad.saved',S.saved?'1':'0');updateAll()};lab.appendChild(cbx);lab.appendChild(h('span',{text:'I saved the private key somewhere safe.'}));box.appendChild(lab);
+  var fg=h('button',{class:'btn sm',type:'button',text:'Forget this burner'});var armed=false;
+  fg.onclick=function(){if(!armed){armed=true;fg.textContent='Sure? Any SOL in it is lost without the key. Click again.';return}S.burner=null;S.saved=false;S.bal=0;ls('migpad.burner',null);ls('migpad.saved',null);drawBurner();updateAll()};box.appendChild(fg);
+  updateBalUi()}
+var balT;function pollBal(){clearTimeout(balT);if(!S.burner||!B()||location.hash!=='#launch'){balT=setTimeout(pollBal,5000);return}
+  B().balanceOf(S.cluster,S.burner.address).then(function(b){S.bal=b;updateBalUi();updateAll()},function(){}).then(function(){balT=setTimeout(pollBal,5000)})}
+function drawPhantom(){var box=$('m-phantom');box.textContent='';
+  if(!MP.provider()){box.appendChild(h('p',{class:'muted small',style:'margin:0',text:'No Solana wallet found in this browser. Install Phantom, or use a burner.'}));return}
+  if(MP.wallet){box.appendChild(h('label',{text:'Connected'}));box.appendChild(h('div',{class:'addr'},[h('code',{text:MP.wallet.address})]));box.appendChild(h('div',{class:'note warn',text:'Launching from your main wallet puts its address on the coin. Use a burner to keep the launch apart.'}));return}
+  var b=h('button',{class:'btn pri',type:'button',text:'Connect wallet'});b.onclick=function(){$('wbtn').click()};box.appendChild(b)}
+MP.initWallet({cluster:function(){return S.cluster},onChange:function(){drawPhantom();updateAll();if(location.hash==='#claim'){C.signer=null;claimInit()}}});
+
+// ---------- launch: summary ----------
+function fees(){var m=S.meteora;if(!m)return null;var tot=m.feeBps/100;return{trade:tot,you:+(tot*0.8*m.creatorPct/100).toFixed(3)}}
+function updateAll(){
+  var buy=Math.max(0,+$('buy').value||0);var t=$('sum');t.textContent='';
+  function row(a,b){t.appendChild(h('tr',{},[h('td',{text:a}),h('td',{text:b})]))}
+  row('Venue','Meteora');
+  row('First buy',buy.toFixed(3)+' SOL');
+  row('Network fees and rent','~'+(S.cluster==='mainnet'?'0.04':'0.06')+' SOL');
+  if(fees())row('Trading fee',fees().trade+'% per trade');
+  if(S.meteora&&S.meteora.migrationMc)row('Graduates at',S.meteora.migrationMc+' SOL market cap');
+  $('feenote').textContent=fees()?'Every trade pays a '+fees().trade+'% fee. Meteora keeps 20% of it. You, as the creator, earn about '+fees().you+'% of every trade. This is built into the curve, so nothing extra is signed and nothing is taken from your buy.':'';
+  var ready=!S.busy&&S.live&&!!S.imgData&&$('name').value.trim()&&$('sym').value.trim();
+  if(S.mode==='burner')ready=ready&&!!S.burner&&S.saved&&S.bal>=needSol();else ready=ready&&!!MP.wallet;
+  $('go').disabled=!ready;
+  var why='';if(!S.live)why='Launching is off (no DBC_CONFIG).';else if(!S.imgData)why='Add an image.';else if(!$('name').value.trim()||!$('sym').value.trim())why='Add a name and ticker.';
+  else if(S.mode==='burner'){if(!S.burner)why='Generate a burner wallet.';else if(!S.saved)why='Confirm you saved the key.';else if(S.bal<needSol())why='Fund the burner.'}else if(!MP.wallet)why='Connect your wallet.';
+  $('go').textContent=ready||S.busy?(S.busy?'Launching…':'Launch'):why;
+  updateBalUi()}
+['name','sym','buy','desc'].forEach(function(id){$(id).addEventListener('input',function(){if(id==='buy'&&+this.value>S.maxBuy)this.value=S.maxBuy;updateAll()})});
+
+// ---------- launch: go ----------
+(function(){var a=ls('migpad.after');if(a==='coin'||a==='stay')$('after').value=a;$('after').addEventListener('change',function(){ls('migpad.after',$('after').value)})})();
+var tabW=null,tabDone=false;
+// The blank tab is opened inside the Launch click (browsers allow that) and pointed at the coin once it exists.
+function openBlankTab(){tabW=null;tabDone=false;if($('after').value==='stay')return;try{tabW=window.open('','_blank');if(tabW)tabW.document.write('<title>Launching…</title><body style="background:#0a0a0a;color:#9a9a9a;font:16px system-ui,sans-serif;padding:48px">Launching… this tab opens your coin as soon as it is listed.</body>')}catch(e){tabW=null}}
+function tabGo(url){if(!tabW||tabDone)return;try{tabW.opener=null;tabW.location.href=url;tabDone=true}catch(e){}}
+function tabClose(){if(tabW&&!tabDone){try{tabW.close()}catch(e){}}tabW=null}
+$('go').addEventListener('click',function(){
+  if(S.busy)return;fail('');openBlankTab();S.busy=true;updateAll();$('logcard').hidden=false;$('log').textContent='';$('result').textContent='';
+  var buy=Math.max(0,+$('buy').value||0);
+  var signer=S.mode==='burner'?{wallet:S.burner.wallet,address:S.burner.address}:{wallet:MP.wallet.provider,address:MP.wallet.address};
+  var d=logStep('Save coin details'),meta;
+  api('/api/metadata',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('name').value,symbol:$('sym').value,description:$('desc').value,twitter:$('tw').value,post:$('xp').value,telegram:$('tg').value,website:$('web').value,image:S.imgData})})
+  .then(function(m){meta=m;d('ok','Stored on this server');
+    return B().createCoinMeteora({cluster:S.cluster,wallet:signer.wallet,user:signer.address,name:$('name').value.trim(),symbol:$('sym').value.trim(),uri:m.uri,devBuySol:buy,dbcConfig:S.meteora.config},logStep)})
+  .then(function(out){var d2=logStep('List on MigPad');
+    return api('/api/launched',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mint:out.mint,signature:out.signature,metaId:meta.id,pool:out.pool||'',burner:S.mode==='burner'})}).then(function(){d2('ok','Listed');finish(out)},function(e){d2('warn','Not listed: '+e.message);finish(out)})})
+  .catch(function(e){tabClose();S.busy=false;fail(e&&e.message||'Launch failed.');updateAll()})});
+function finish(out){S.busy=false;if($('after').value==='coin')tabGo('/coin/'+out.mint);tabW=null;
+  var box=$('result');box.textContent='';var c=h('div',{class:'done'});c.appendChild(h('b',{text:'Launched.'}));
+  var cab=h('button',{class:'btn sm',type:'button',text:'Copy CA'});cab.onclick=function(){copy(out.mint,cab)};
+  c.appendChild(h('div',{class:'addr',style:'margin:8px 0 12px'},[h('code',{style:'overflow-wrap:anywhere',text:out.mint}),cab]));
+  if(out.buyError)c.appendChild(h('div',{class:'err small',text:'The first buy did not go through: '+out.buyError}));
+  c.appendChild(h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},[h('a',{class:'btn pri sm',href:'/coin/'+out.mint,text:'Open coin page'}),h('a',{class:'btn sm',target:'_blank',rel:'noopener',href:MP.explorer(S.cluster,'address/'+out.mint),text:'Explorer'})]));
+  box.appendChild(c);updateAll()}
+
+// ---------- claim fees ----------
+var C={mode:'burner',signer:null,busy:false};
+function cfail(m){$('cerr').textContent=m||''}
+$('cmode').addEventListener('click',function(e){var m=e.target.getAttribute&&e.target.getAttribute('data-m');if(!m)return;C.mode=m;C.signer=null;
+  Array.prototype.forEach.call(this.children,function(b){b.className=b.getAttribute('data-m')===m?'on':''});$('c-burner').hidden=m!=='burner';$('c-key').hidden=m!=='key';$('c-phantom').hidden=m!=='phantom';$('ccoins-card').hidden=true;cfail('');claimInit()});
+function claimInit(){
+  if(C.mode==='burner'){var box=$('c-burner');box.textContent='';
+    if(!S.burner){box.appendChild(h('p',{class:'muted small',style:'margin:0',text:'No burner is saved in this browser. Paste its key instead, or connect the wallet that launched your coins.'}));return}
+    box.appendChild(h('label',{text:'Burner in this browser'}));box.appendChild(h('div',{class:'addr'},[h('code',{text:S.burner.address})]));
+    var b=h('button',{class:'btn',type:'button',style:'margin-top:12px',text:'Load coins and fees'});b.onclick=function(){setSigner({wallet:S.burner.wallet,address:S.burner.address})};box.appendChild(b)}
+  if(C.mode==='phantom'){var pb=$('c-phantom');pb.textContent='';
+    if(!MP.provider()){pb.appendChild(h('p',{class:'muted small',style:'margin:0',text:'No Solana wallet found in this browser.'}));return}
+    if(MP.wallet){pb.appendChild(h('label',{text:'Connected wallet'}));pb.appendChild(h('div',{class:'addr'},[h('code',{text:MP.wallet.address})]));var lb=h('button',{class:'btn',type:'button',style:'margin-top:12px',text:'Load coins and fees'});lb.onclick=function(){setSigner({wallet:MP.wallet.provider,address:MP.wallet.address})};pb.appendChild(lb);return}
+    var cb=h('button',{class:'btn',type:'button',text:'Connect wallet'});cb.onclick=function(){$('wbtn').click()};pb.appendChild(cb)}}
+$('cload').onclick=function(){if(!B())return cfail('The launcher is still loading. Try again in a moment.');try{var b=B().burnerFromString($('ckey').value);$('ckey').value='';setSigner({wallet:b.wallet,address:b.address})}catch(e){cfail(e.message)}};
+function setSigner(sg){if(!B())return cfail('The launcher is still loading. Try again in a moment.');cfail('');C.signer=sg;$('ccoins-card').hidden=false;loadClaims()}
+function loadClaims(){
+  var sg=C.signer,box=$('ccoins');box.textContent='Loading…';var clog=MP.logStep($('clog'));
+  api('/api/mycoins?wallet='+encodeURIComponent(sg.address)).then(function(j){box.textContent='';
+    if(!j.coins.length){box.appendChild(h('div',{class:'empty',text:'No coins from MigPad were launched by this wallet.'}));return}
+    var rows={};j.coins.forEach(function(c){var amt=h('span',{class:'amt muted',text:'…'});var btn=h('button',{class:'btn sm',type:'button',text:'Claim'});btn.disabled=true;var img=h('img',{alt:''});if(c.image)img.src=c.image;
+      box.appendChild(h('div',{class:'crow'},[img,h('div',{class:'ci'},[h('b',{text:c.name}),h('span',{class:'mono',text:'$'+c.symbol})]),amt,btn,h('a',{class:'btn sm',href:'/coin/'+c.mint,text:'Page'})]));rows[c.pool]={amt:amt,btn:btn}});
+    B().meteoraCreatorFees(S.cluster,sg.address).then(function(list){var by={};list.forEach(function(r){by[r.pool]=r});
+      j.coins.forEach(function(c){var el=rows[c.pool],r=by[c.pool];if(!el)return;if(!r){el.amt.textContent='0 SOL';return}
+        el.amt.textContent=r.sol.toFixed(6)+' SOL';el.amt.className='amt';el.btn.disabled=!(r.sol>0);
+        el.btn.onclick=function(){runClaim(el.btn,function(){return B().claimMeteoraCreatorFees({cluster:S.cluster,wallet:sg.wallet,user:sg.address,pool:c.pool,raw:r.raw},clog)})}})},
+      function(){j.coins.forEach(function(c){if(rows[c.pool])rows[c.pool].amt.textContent='unreadable'})})
+  },function(e){box.textContent=e.message})}
+function runClaim(btn,fn){if(C.busy)return;C.busy=true;btn.disabled=true;$('clogcard').hidden=false;$('clog').textContent='';cfail('');
+  fn().then(function(){setTimeout(loadClaims,2500)},function(e){cfail(e&&e.message||'That did not go through.')}).then(function(){C.busy=false})}
+
+// ---------- boot ----------
+api('/api/state').then(function(s){S.cluster=s.cluster;S.live=s.live;S.meteora=s.meteora;S.maxBuy=s.maxBuy;
+  var n=$('net');n.textContent=s.cluster==='mainnet'?'Mainnet':'Devnet';if(s.cluster==='mainnet')n.className='net main';
+  $('notlive').hidden=s.live;docFees();route()},function(e){document.body.insertBefore(h('div',{class:'wrap',style:'padding:20px',text:e.message}),document.body.firstChild)});
+drawPhantom();
+window.addEventListener('load',function(){loadBurner();drawBurner();pollBal();updateAll()});
+})();
+</script>
+</body>
+</html>

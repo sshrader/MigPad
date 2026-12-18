@@ -1,0 +1,6 @@
+node_modules/
+dist/
+data/
+.env
+*.keypair.json
+.devnet-keypair.json
