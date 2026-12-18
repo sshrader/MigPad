@@ -5,7 +5,7 @@ import {
   Connection, Keypair, PublicKey, Transaction, LAMPORTS_PER_SOL, SystemProgram
 } from '@solana/web3.js';
 import BN from 'bn.js';
-import { DynamicBondingCurveClient, getPriceFromSqrtPrice } from '@meteora-ag/dynamic-bonding-curve-sdk';
+import { DynamicBondingCurveClient, SwapMode, getPriceFromSqrtPrice } from '@meteora-ag/dynamic-bonding-curve-sdk';
 
 // Mainnet goes through this site's own /api/rpc/mainnet, so the private RPC address stays on the server.
 // That endpoint has no websocket, so mainnet waits for confirmation by polling.
@@ -348,9 +348,12 @@ export async function tradeCoin({ cluster, wallet, user, mint, pool, side, amoun
     }
   });
   const tx = await phase(step, 'Build ' + side + ' transaction', async (done) => {
-    const t = await dbc(conn).pool.swap({ amountIn, minimumAmountOut: new BN(0), swapBaseForQuote: side === 'sell', owner: userKey, pool: new PublicKey(pool), referralTokenAccount: null });
+    // A buy uses partial fill: if it is larger than what is left on the curve, it takes only what the curve needs and
+    // keeps the rest of the SOL, instead of failing with InsufficientLiquidity.
+    const common = { amountIn, minimumAmountOut: new BN(0), swapBaseForQuote: side === 'sell', owner: userKey, pool: new PublicKey(pool), referralTokenAccount: null };
+    const t = await dbc(conn).pool.swap2({ ...common, swapMode: side === 'buy' ? SwapMode.PartialFill : SwapMode.ExactIn });
     t.feePayer = userKey; t.recentBlockhash = (await conn.getLatestBlockhash('confirmed')).blockhash;
-    done('ok', side === 'buy' ? 'Buy with no slippage limit (test tool)' : 'Sell with no slippage limit (test tool)');
+    done('ok', side === 'buy' ? 'Buy (partial fill, no slippage limit; test tool)' : 'Sell (no slippage limit; test tool)');
     return t;
   });
   return await signAndSend({ step, conn, cfg, wallet, tx, labels: { dry: 'Dry run (' + side + ')', sign: 'Sign ' + side, send: 'Send ' + side } });
