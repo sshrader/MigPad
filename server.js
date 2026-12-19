@@ -336,8 +336,8 @@ const server = http.createServer(async (req, res) => {
     if (mm) return serveStatic(res, path.join(META_DIR, mm[1] + '.json'), 'application/json; charset=utf-8', CORS);
     mm = /^\/images\/([a-f0-9]{16})\.(png|jpg|gif|webp)$/.exec(p);
     if (mm) return serveStatic(res, path.join(IMG_DIR, mm[1] + '.' + mm[2]), IMG_MIME[mm[2]], CORS);
-    const icon = { '/logo.svg': ['logo.svg', 'image/svg+xml'], '/favicon.svg': ['icon.svg', 'image/svg+xml'] }[p];
-    if (icon) return serveStatic(res, path.join(__dirname, icon[0]), icon[1], { 'Cache-Control': 'public, max-age=3600' });
+    const icon = { '/logo.svg': ['logo.svg', 'image/svg+xml'], '/favicon.svg': ['icon.svg', 'image/svg+xml'], '/logo-512.png': ['logo-512.png', 'image/png'], '/logo-1024.png': ['logo-1024.png', 'image/png'] }[p];
+    if (icon) return serveStatic(res, path.join(__dirname, icon[0]), icon[1], { 'Cache-Control': 'public, max-age=3600', 'Content-Disposition': (p.indexOf('logo') === 1 && u.searchParams.get('download')) ? 'attachment; filename="' + icon[0].replace('logo', 'migpad-logo') + '"' : 'inline' });
     return send(res, 404, 'Not found');
   } catch (e) {
     console.error(e);
