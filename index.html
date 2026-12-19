@@ -107,7 +107,7 @@ html,body{overflow-x:clip}
         <div class="field"><label for="buy">Your first buy (SOL, optional)</label><input id="buy" type="number" min="0" step="0.01" value="0"></div>
         <table class="sum" id="sum"></table>
         <div class="note" id="feenote"></div>
-        <div class="field"><label for="after">After launch</label><select id="after"><option value="stay">Stay on this page</option><option value="coin">Open coin page in a new tab</option></select></div>
+        <div class="field"><label for="after">After launch</label><select id="after"><option value="stay">Stay on this page</option><option value="coin">Open coin page in a new tab</option><option value="gmgn">Open in GMGN in a new tab</option></select></div>
         <button class="btn pri" id="go" style="width:100%;margin-top:6px" disabled>Launch</button>
         <div class="err" id="err" style="margin-top:10px"></div>
       </div>
@@ -304,7 +304,7 @@ function updateAll(){
 ['name','sym','buy','desc'].forEach(function(id){$(id).addEventListener('input',function(){if(id==='buy'&&+this.value>S.maxBuy)this.value=S.maxBuy;updateAll()})});
 
 // ---------- launch: go ----------
-(function(){var a=ls('migpad.after');if(a==='coin'||a==='stay')$('after').value=a;$('after').addEventListener('change',function(){ls('migpad.after',$('after').value)})})();
+(function(){var a=ls('migpad.after');if(a==='coin'||a==='stay'||a==='gmgn')$('after').value=a;$('after').addEventListener('change',function(){ls('migpad.after',$('after').value)})})();
 var tabW=null,tabDone=false;
 // The blank tab is opened inside the Launch click (browsers allow that) and pointed at the coin once it exists.
 function openBlankTab(){tabW=null;tabDone=false;if($('after').value==='stay')return;try{tabW=window.open('','_blank');if(tabW)tabW.document.write('<title>Launching…</title><body style="background:#0a0a0a;color:#9a9a9a;font:16px system-ui,sans-serif;padding:48px">Launching… this tab opens your coin as soon as it is listed.</body>')}catch(e){tabW=null}}
@@ -321,7 +321,7 @@ $('go').addEventListener('click',function(){
   .then(function(out){var d2=logStep('List on MigPad');
     return api('/api/launched',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mint:out.mint,signature:out.signature,metaId:meta.id,pool:out.pool||'',burner:S.mode==='burner'})}).then(function(){d2('ok','Listed');finish(out)},function(e){d2('warn','Not listed: '+e.message);finish(out)})})
   .catch(function(e){tabClose();S.busy=false;fail(e&&e.message||'Launch failed.');updateAll()})});
-function finish(out){S.busy=false;if($('after').value==='coin')tabGo('/coin/'+out.mint);tabW=null;
+function finish(out){S.busy=false;if($('after').value==='coin')tabGo('/coin/'+out.mint);else if($('after').value==='gmgn')tabGo(S.cluster==='mainnet'?'https://gmgn.ai/sol/token/'+out.mint:'/coin/'+out.mint);tabW=null;
   var box=$('result');box.textContent='';var c=h('div',{class:'done'});c.appendChild(h('b',{text:'Launched.'}));
   var cab=h('button',{class:'btn sm',type:'button',text:'Copy CA'});cab.onclick=function(){copy(out.mint,cab)};
   c.appendChild(h('div',{class:'addr',style:'margin:8px 0 12px'},[h('code',{style:'overflow-wrap:anywhere',text:out.mint}),cab]));

@@ -148,6 +148,7 @@ function render(j){
   if(j.pool)lk.appendChild(h('a',{class:'btn sm',href:explorer(j.cluster,'address/'+j.pool),target:'_blank',rel:'noopener',text:'Pool'}));
   lk.appendChild(h('a',{class:'btn sm',href:explorer(j.cluster,'tx/'+j.signature),target:'_blank',rel:'noopener',text:'Launch tx'}));
   if(j.cluster==='mainnet')lk.appendChild(h('a',{class:'btn sm',href:'https://jup.ag/tokens/'+j.mint,target:'_blank',rel:'noopener',text:'Jupiter'}));
+  if(j.cluster==='mainnet')lk.appendChild(h('a',{class:'btn sm',href:'https://gmgn.ai/sol/token/'+j.mint,target:'_blank',rel:'noopener',text:'GMGN'}));
   [['twitter','X'],['post','X post'],['telegram','Telegram'],['website','Website']].forEach(function(p){if(j[p[0]])lk.appendChild(h('a',{class:'btn sm',href:j[p[0]],target:'_blank',rel:'noopener nofollow',text:p[1]}))});
   lc.appendChild(lk);right.appendChild(lc);
   // details
