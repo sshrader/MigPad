@@ -10,6 +10,7 @@ await build({
   target: 'es2020',
   minify: true,
   inject: ['src/shim.mjs'],
-  define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"' },
+  alias: { util: './src/util-stub.mjs' },
+  define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"', 'process.env.ANCHOR_BROWSER': '"1"' },
   logLevel: 'info'
 });

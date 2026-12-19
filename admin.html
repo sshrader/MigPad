@@ -37,6 +37,11 @@ td{padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap}tr:l
       <div class="stats" style="margin:0 0 12px"><div class="stat"><small>Waiting to claim</small><b id="mwait">…</b></div><div class="stat"><small>Pools</small><b id="mpools">…</b></div></div>
       <div class="row"><button class="btn pri" id="mclaim" disabled>Claim all</button><span class="muted small" id="mmsg"></span></div><div class="log" id="mlog" style="margin-top:10px"></div>
     </div>
+    <div class="card" style="margin-bottom:16px"><h2>After migration: pool fees</h2>
+      <p class="muted small" style="margin:0 0 12px">Once a coin migrates, its liquidity is locked in a DAMM v2 pool and the fees from trading there build up on a position held by the fee claimer. This claims them.</p>
+      <div class="stats" style="margin:0 0 12px"><div class="stat"><small>Waiting to claim</small><b id="dwait">…</b></div><div class="stat"><small>Positions</small><b id="dpos">…</b></div></div>
+      <div class="row"><button class="btn pri" id="dclaim" disabled>Claim all</button><span class="muted small" id="dmsg"></span></div><div class="log" id="dlog" style="margin-top:10px"></div>
+    </div>
     <div class="tw"><table><thead><tr><th>Coin</th><th>Launched</th><th>By</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
 </main>
@@ -67,13 +72,24 @@ function draw(){
 function readMeteora(){
   if(!D||!D.dbcConfig)return;
   if(!MP.lib()){setTimeout(readMeteora,500);return}
-  MP.lib().meteoraPartnerFees(D.cluster,D.dbcConfig).then(function(m){M=m;$('mclaimer').textContent=m.claimer||'unknown';var t=m.rows.reduce(function(a,r){return a+r.sol},0);$('mwait').textContent=t.toFixed(6)+' SOL';$('mpools').textContent=m.rows.length;mbtn()},function(e){$('mmsg').textContent='Could not read: '+e.message})}
+  MP.lib().meteoraPartnerFees(D.cluster,D.dbcConfig).then(function(m){M=m;$('mclaimer').textContent=m.claimer||'unknown';var t=m.rows.reduce(function(a,r){return a+r.sol},0);$('mwait').textContent=t.toFixed(6)+' SOL';$('mpools').textContent=m.rows.length;mbtn();readMigrated()},function(e){$('mmsg').textContent='Could not read: '+e.message})}
 function mbtn(){var ok=M&&MP.wallet&&M.claimer&&MP.wallet.address===M.claimer&&M.rows.some(function(r){return r.sol>0});$('mclaim').disabled=!(ok&&!busy);
   $('mmsg').textContent=!MP.wallet?'Connect the fee claimer wallet.':M&&M.claimer&&MP.wallet.address!==M.claimer?'The connected wallet is not the fee claimer.':''}
 $('mclaim').onclick=function(){if(busy||!M||!MP.wallet)return;busy=true;$('mclaim').disabled=true;$('mlog').textContent='';var step=MP.logStep($('mlog')),i=0,rows=M.rows.filter(function(r){return r.sol>0});
   (function nx(){if(i>=rows.length){busy=false;readMeteora();return}var r=rows[i++];
     MP.lib().claimMeteoraPartnerFees({cluster:D.cluster,wallet:MP.wallet.provider,user:MP.wallet.address,pool:r.pool,raw:r.raw},step).then(nx,function(e){busy=false;$('mmsg').textContent=e&&e.message||'Claim failed.';mbtn()})})()};
-MP.initWallet({cluster:function(){return D?D.cluster:'devnet'},onChange:mbtn});
+
+var DM=null;
+function readMigrated(){
+  if(!D||!D.dbcConfig||!M||!M.claimer)return;
+  if(!MP.lib()){setTimeout(readMigrated,500);return}
+  MP.lib().meteoraMigratedFees(D.cluster,D.dbcConfig,M.claimer).then(function(rows){DM=rows;var t=rows.reduce(function(a,r){return a+r.sol},0);$('dwait').textContent=t.toFixed(6)+' SOL';$('dpos').textContent=rows.length;dbtn()},function(e){$('dmsg').textContent='Could not read: '+e.message})}
+function dbtn(){var ok=DM&&MP.wallet&&M&&M.claimer&&MP.wallet.address===M.claimer&&DM.some(function(r){return r.sol>0||r.coin>0});$('dclaim').disabled=!(ok&&!busy);
+  $('dmsg').textContent=!MP.wallet?'Connect the fee claimer wallet.':M&&M.claimer&&MP.wallet.address!==M.claimer?'The connected wallet is not the fee claimer.':DM&&!DM.length?'No migrated pools with a position for this wallet yet.':''}
+$('dclaim').onclick=function(){if(busy||!DM||!MP.wallet)return;busy=true;$('dclaim').disabled=true;$('dlog').textContent='';var step=MP.logStep($('dlog')),i=0,rows=DM.filter(function(r){return r.sol>0||r.coin>0});
+  (function nx(){if(i>=rows.length){busy=false;readMigrated();return}var r=rows[i++];
+    MP.lib().claimMeteoraMigratedFees({cluster:D.cluster,wallet:MP.wallet.provider,user:MP.wallet.address,pool:r.pool,position:r.position,positionNftAccount:r.positionNftAccount},step).then(nx,function(e){busy=false;$('dmsg').textContent=e&&e.message||'Claim failed.';dbtn()})})()};
+MP.initWallet({cluster:function(){return D?D.cluster:'devnet'},onChange:function(){mbtn();dbtn()}});
 load();
 })();
 </script>

@@ -274,10 +274,11 @@ function stateApi(res) {
 // Meteora's SDK finds pools and fee balances by searching its program's accounts. That is the one search allowed through the
 // proxy: only that program, and only with a filter, so nobody can pull the whole program through our RPC key.
 const DBC_PROGRAM = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN';
+const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'; // DAMM v2 position NFTs live here; the lookup filters by owner
 function dbcScan(params) {
   const p = Array.isArray(params) ? params : [];
   const filters = p[1] && p[1].filters;
-  return p[0] === DBC_PROGRAM && Array.isArray(filters) && filters.some((f) => f && f.memcmp);
+  return (p[0] === DBC_PROGRAM || p[0] === TOKEN_2022_PROGRAM) && Array.isArray(filters) && filters.some((f) => f && f.memcmp);
 }
 const RPC_METHODS = new Set(['getLatestBlockhash', 'getBlockHeight', 'getAccountInfo', 'getMultipleAccounts', 'getBalance', 'getSlot',
   'simulateTransaction', 'sendTransaction', 'getSignatureStatuses', 'getTransaction', 'getGenesisHash', 'getFeeForMessage',

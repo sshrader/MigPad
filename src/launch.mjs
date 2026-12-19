@@ -5,7 +5,8 @@ import {
   ComputeBudgetProgram, Connection, Keypair, PublicKey, Transaction, LAMPORTS_PER_SOL, SystemProgram
 } from '@solana/web3.js';
 import BN from 'bn.js';
-import { DAMM_V2_MIGRATION_FEE_ADDRESS, DynamicBondingCurveClient, SwapMode, getPriceFromSqrtPrice } from '@meteora-ag/dynamic-bonding-curve-sdk';
+import { DAMM_V2_MIGRATION_FEE_ADDRESS, DynamicBondingCurveClient, SwapMode, deriveDammV2PoolAddress, getPriceFromSqrtPrice } from '@meteora-ag/dynamic-bonding-curve-sdk';
+import { CpAmm, getTokenProgram, getUnClaimLpFee } from '@meteora-ag/cp-amm-sdk';
 
 // Mainnet goes through this site's own /api/rpc/mainnet, so the private RPC address stays on the server.
 // That endpoint has no websocket, so mainnet waits for confirmation by polling.
@@ -318,6 +319,50 @@ export async function claimMeteoraPartnerFees({ cluster, wallet, user, pool, raw
     const t = await dbc(conn).partner.claimPartnerTradingFee({ pool: new PublicKey(pool), feeClaimer: userKey, payer: userKey, maxBaseAmount: new BN(0), maxQuoteAmount: raw });
     t.feePayer = userKey; t.recentBlockhash = (await conn.getLatestBlockhash('confirmed')).blockhash;
     done('ok', 'Claiming about ' + lam(raw).toFixed(6) + ' SOL');
+    return t;
+  });
+  return await signAndSend({ step, conn, cfg, wallet, tx, labels: { dry: 'Dry run (claim)', sign: 'Sign claim', send: 'Send claim' } });
+}
+
+
+// After migration the locked liquidity sits in a DAMM v2 pool, and its trading fees are earned by a position held by the fee claimer.
+// This lists, for every migrated coin made from the config, what that position has earned and not yet claimed.
+const WSOL_MINT = 'So11111111111111111111111111111111111111112';
+export async function meteoraMigratedFees(cluster, dbcConfig, owner) {
+  const conn = new Connection(config(cluster).rpc, 'confirmed');
+  const client = dbc(conn), cp = new CpAmm(conn), key = new PublicKey(dbcConfig), ownerKey = new PublicKey(owner);
+  const c = await client.state.getPoolConfig(key), cc = (c && c.account) || c;
+  const dammConfig = DAMM_V2_MIGRATION_FEE_ADDRESS[Number(cc.migrationFeeOption)];
+  if (!dammConfig) throw new Error('Unknown migration fee option on this config.');
+  const pools = await client.state.getPoolsFeesByConfig(key);
+  const out = [];
+  for (const r of pools) {
+    const vp = await client.state.getPool(r.poolAddress).catch(() => null);
+    if (!vp || !Number(vp.isMigrated)) continue;
+    const damm = deriveDammV2PoolAddress(new PublicKey(dammConfig), vp.baseMint, cc.quoteMint);
+    const ps = await cp.fetchPoolState(damm).catch(() => null);
+    if (!ps) continue;
+    const positions = await cp.getUserPositionByPool(damm, ownerKey);
+    for (const pos of positions) {
+      const f = getUnClaimLpFee(ps, pos.positionState);
+      const aIsSol = ps.tokenAMint.toBase58() === WSOL_MINT;
+      const solRaw = aIsSol ? f.feeTokenA : f.feeTokenB, coinRaw = aIsSol ? f.feeTokenB : f.feeTokenA;
+      out.push({ mint: vp.baseMint.toBase58(), pool: damm.toBase58(), position: pos.position.toBase58(), positionNftAccount: pos.positionNftAccount.toBase58(), solRaw, sol: lam(solRaw), coinRaw, coin: Number(coinRaw.toString()) / Math.pow(10, TOKEN_DECIMALS) });
+    }
+  }
+  return out;
+}
+export async function claimMeteoraMigratedFees({ cluster, wallet, user, pool, position, positionNftAccount }, step) {
+  const cfg = config(cluster), conn = new Connection(cfg.rpc, 'confirmed'), userKey = new PublicKey(user), cp = new CpAmm(conn);
+  const tx = await phase(step, 'Build claim', async (done) => {
+    const ps = await cp.fetchPoolState(new PublicKey(pool));
+    const t = await cp.claimPositionFee2({
+      owner: userKey, position: new PublicKey(position), pool: new PublicKey(pool), positionNftAccount: new PublicKey(positionNftAccount),
+      tokenAMint: ps.tokenAMint, tokenBMint: ps.tokenBMint, tokenAVault: ps.tokenAVault, tokenBVault: ps.tokenBVault,
+      tokenAProgram: getTokenProgram(ps.tokenAFlag), tokenBProgram: getTokenProgram(ps.tokenBFlag), receiver: userKey, feePayer: userKey
+    });
+    t.feePayer = userKey; t.recentBlockhash = (await conn.getLatestBlockhash('confirmed')).blockhash;
+    done('ok', 'Claiming the fees earned by the migrated pool');
     return t;
   });
   return await signAndSend({ step, conn, cfg, wallet, tx, labels: { dry: 'Dry run (claim)', sign: 'Sign claim', send: 'Send claim' } });
