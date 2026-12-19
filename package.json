@@ -7,7 +7,8 @@
     "build": "node build.mjs",
     "start": "node server.js",
     "test": "node test/migpad.test.js",
-    "dbc-config": "node --env-file=.env scripts/dbc-config.mjs"
+    "dbc-config": "node --env-file=.env scripts/dbc-config.mjs",
+    "damm-info": "node scripts/damm-info.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -15,6 +16,7 @@
   "dependencies": {
     "@meteora-ag/cp-amm-sdk": "^1.5.1",
     "@meteora-ag/dynamic-bonding-curve-sdk": "^1.5.13",
+    "@solana/spl-token": "^0.4.15",
     "@solana/web3.js": "^1.98.4",
     "bn.js": "^5.2.2",
     "buffer": "^6.0.3",
